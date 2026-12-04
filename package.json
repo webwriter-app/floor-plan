@@ -1,6 +1,6 @@
 {
   "name": "@webwriter/floor-plan",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Draw, furnish, and print measured floor plans.",
   "type": "module",
   "license": "MIT",
