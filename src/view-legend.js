@@ -23,15 +23,16 @@ function niceMetres(maximum) {
 }
 
 export class ViewLegend {
-  constructor(bar, gridStep) {
+  constructor(bar, gridStep, language) {
     this.gridMetres = gridStep / 1000
-    this.number = new Intl.NumberFormat(undefined, {maximumSignificantDigits: 6})
+    this.language = language
+    this.number = new Intl.NumberFormat(language.locale, {maximumSignificantDigits: 6})
     this.bar = bar
     this.document = bar.ownerDocument
     this.container = this.document.createElement('span')
     this.container.className = 'floor-view-legends'
     this.container.setAttribute('role','group')
-    this.container.setAttribute('aria-label','Plan legend')
+    this.container.dataset.i18nLabel = 'planLegend'
     bar.prepend(this.container)
     this.gridKey = this.document.createElement('span')
     this.gridKey.className = 'floor-grid-key'
@@ -44,9 +45,23 @@ export class ViewLegend {
     const value = Number(metres)
     if (Number.isFinite(value) && value > 0) this.gridMetres = value
     const side = this.number.format(this.gridMetres)
-    this.gridKey.textContent = `1 square = ${side} m × ${side} m`
+    this.gridKey.textContent = this.language.t('gridLegend',{side})
     this.gridKey.hidden = !this.gridVisible
     this.container.hidden = !this.svg || !this.container.querySelector('.floor-view-north, .floor-view-scale') && !this.gridVisible
+  }
+
+  refreshLanguage() {
+    this.number = new Intl.NumberFormat(this.language.locale,{maximumSignificantDigits:6})
+    this.setGrid(this.gridVisible,this.gridMetres)
+    const north = this.container.querySelector('.floor-view-north')
+    if (north) {
+      north.setAttribute('aria-label',this.language.t('north'))
+      const group = north.firstElementChild
+      group.querySelector('text').textContent = this.language.t('northSymbol')
+      const bounds = group.getBBox()
+      if (bounds.width && bounds.height) north.setAttribute('viewBox',`${bounds.x} ${bounds.y} ${bounds.width} ${bounds.height}`)
+    }
+    this.update()
   }
 
   mount(svg) {
@@ -69,13 +84,14 @@ export class ViewLegend {
   }
 
   mountNorth(group) {
+    group.querySelector('text').textContent = this.language.t('northSymbol')
     let bounds
     try { bounds = group.getBBox() } catch { return }
     if (!bounds.width || !bounds.height) return
     const view = this.document.createElementNS(svgNamespace, 'svg')
     view.setAttribute('viewBox', `${bounds.x} ${bounds.y} ${bounds.width} ${bounds.height}`)
     view.setAttribute('role', 'img')
-    view.setAttribute('aria-label','North')
+    view.setAttribute('aria-label',this.language.t('north'))
     view.classList.add('floor-view-north')
     for (const shape of group.querySelectorAll('polygon,text')) shape.setAttribute('fill', 'currentColor')
     group.remove()

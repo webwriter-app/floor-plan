@@ -1,6 +1,7 @@
 import { applyEdit, fitOpening, itemSize, roomEdges, roomContains } from './model.js';
 import { dragThreshold } from './viewport.js';
 import { furniturePreview } from './furniture-preview.js';
+import { PlanError } from './localization.js';
 
 const svgNamespace = "http://www.w3.org/2000/svg";
 const grid = 100;
@@ -120,7 +121,8 @@ function roomPath(room) {
 }
 
 export class PlanCanvas {
-  constructor(container, {commit, select, inspect, notify, viewport}) {
+  constructor(container, {commit, select, inspect, notify, viewport}, language) {
+    this.language = language;
     this.container = container;
     this.document = container.ownerDocument;
     this.commit = commit;
@@ -174,14 +176,20 @@ export class PlanCanvas {
         if (!room) continue;
         const {x,y,width,height} = text.getBBox();
         const group = svgElement(this.document, "g", {
-          "data-room-name": room.id, tabindex: 0, role: "button", "aria-haspopup": "dialog", "aria-label": `Edit ${room.label}`,
+          "data-room-name": room.id, tabindex: 0, role: "button", "aria-haspopup": "dialog",
+          "aria-label": this.language.t("editRoom",{name:room.label}),
         });
         text.replaceWith(group);
         // Wrapped room names should also respond between their lines and glyphs.
         group.append(svgElement(this.document, "rect", {x,y,width,height,fill:"transparent","pointer-events":"all"}), text);
       }
     }
-    Object.assign(this, {svg, plan, editable, tool, kind, selection, planVersion: nextVersion});
+    if (svg && this.locale !== this.language.locale) {
+      for (const group of svg.querySelectorAll("g[data-room-name]")) {
+        group.setAttribute("aria-label",this.language.t("editRoom",{name:group.querySelector("text").textContent}));
+      }
+    }
+    Object.assign(this, {svg, plan, editable, tool, kind, selection, planVersion: nextVersion, locale:this.language.locale});
     if (editable && svg && plan) {
       this.container.dataset.canvasTool = tool;
       if (!this.overlay) {
@@ -301,7 +309,7 @@ export class PlanCanvas {
     this.clearOpening();
     let fitted;
     try { fitted = fitOpening(this.plan, command); }
-    catch (error) { this.notify(error.message); return; }
+    catch (error) { this.notify(error instanceof PlanError ? error.key : "editFailed"); return; }
     const group = svgElement(this.document, "g", {"data-opening-preview":""});
     const line = wallLine(edge.room, edge.side, fitted.offset - fitted.width / 2, fitted.width);
     for (const className of ["plan-gap-paper","plan-gap-dash"]) {

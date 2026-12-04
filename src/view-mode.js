@@ -1,16 +1,18 @@
 import {Fullscreen} from './fullscreen.js'
+import {PlanError} from './localization.js'
 
 // Only these controls and the empty stage ship with the initial drawing.
 export class ViewMode {
-  constructor(shell, onChange) {
+  constructor(shell, onChange, language) {
     const doc = shell.ownerDocument
     this.mode = '2d'
     this.onChange = onChange
+    this.language = language
     this.generation = 0
     this.switcher = doc.createElement('div')
     this.switcher.className = 'floor-mode-switch'
     this.switcher.setAttribute('role','group')
-    this.switcher.setAttribute('aria-label','View mode')
+    this.switcher.dataset.i18nLabel = 'viewMode'
     for (const mode of ['2d','3d']) {
       const button = doc.createElement('button')
       button.type = 'button'
@@ -22,7 +24,7 @@ export class ViewMode {
     this.board = shell.querySelector('.floor-board')
     const actions = doc.createElement('div')
     actions.className = 'floor-view-actions'
-    this.fullscreen = new Fullscreen(shell)
+    this.fullscreen = new Fullscreen(shell,language)
     actions.append(this.switcher,this.fullscreen.button)
     shell.querySelector('.floor-header').append(actions)
     this.stage = doc.createElement('div')
@@ -30,7 +32,7 @@ export class ViewMode {
     this.stage.hidden = true
     this.canvas = doc.createElement('canvas')
     this.canvas.tabIndex = 0
-    this.canvas.setAttribute('aria-label','3D floor plan')
+    this.canvas.dataset.i18nLabel = 'floorPlan3D'
     this.message = doc.createElement('span')
     this.message.setAttribute('role','status')
     this.stage.append(this.canvas,this.message)
@@ -58,21 +60,31 @@ export class ViewMode {
     this.disconnect()
     this.source = source
     const generation = this.generation
-    this.message.textContent = 'Loading 3D…'
+    this.notify('loading3D')
     this.canvas.hidden = true
     try {
-      if (!compiled?.svg || compiled.errors.length) throw Error('This plan could not be displayed in 3D.')
+      if (!compiled?.svg || compiled.errors.length) throw new PlanError('failed3D')
       const {mountPlan} = await import('./view3d.js')
       if (this.generation !== generation || !this.stage.isConnected) return
       this.canvas.hidden = false
       this.handle = mountPlan(this.canvas, source, compiled.svg, camera)
       this.stage.dataset.ready = ''
-      this.message.textContent = ''
+      this.notify('')
     } catch (error) {
       if (this.generation !== generation) return
       this.canvas.hidden = true
-      this.message.textContent = error?.message?.startsWith('This plan ') ? error.message : '3D rendering is unavailable in this browser.'
+      this.notify(error instanceof PlanError ? error.key : 'unavailable3D')
     }
+  }
+
+  notify(key) {
+    this.messageKey = key
+    this.message.textContent = key ? this.language.t(key) : ''
+  }
+
+  refreshLanguage() {
+    this.fullscreen.sync()
+    this.notify(this.messageKey)
   }
 
   disconnect() {

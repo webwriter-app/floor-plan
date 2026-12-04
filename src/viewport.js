@@ -7,7 +7,7 @@ let gridSequence = 0
 
 // Temporary camera state, in the same millimetres as the annotated SVG.
 export class Viewport {
-  constructor(board, onChange, onLevel) {
+  constructor(board, onChange, onLevel, language) {
     this.board = board
     this.onChange = onChange
     this.zoom = 1
@@ -17,13 +17,13 @@ export class Viewport {
     this.bar = board.ownerDocument.createElement('div')
     this.bar.className = 'floor-views'
     this.bar.setAttribute('role','group')
-    this.bar.setAttribute('aria-label','Drawing view')
-    this.bar.innerHTML = `<select aria-label="Storey" hidden></select>
-      <button type="button" aria-label="Zoom out" title="Zoom out">−</button>
-      <button type="button" aria-label="Fit drawing" title="Fit drawing">Fit</button>
-      <button type="button" aria-label="Zoom in" title="Zoom in">+</button>`
+    this.bar.dataset.i18nLabel = 'drawingView'
+    this.bar.innerHTML = `<select data-i18n-label="storey" hidden></select>
+      <button type="button" data-i18n-label="zoomOut" data-i18n-title="zoomOut">−</button>
+      <button type="button" data-i18n-label="fitDrawing" data-i18n-title="fitDrawing" data-i18n="fit"></button>
+      <button type="button" data-i18n-label="zoomIn" data-i18n-title="zoomIn">+</button>`
     board.append(this.bar)
-    this.legend = new ViewLegend(this.bar, planGridStep)
+    this.legend = new ViewLegend(this.bar, planGridStep, language)
     this.level = this.bar.querySelector('select')
     this.level.addEventListener('change', () => onLevel(this.level.selectedIndex))
     const [away,fit,near] = this.bar.querySelectorAll('button')

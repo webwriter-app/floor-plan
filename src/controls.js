@@ -24,19 +24,18 @@ const icons = {
 }
 const sides = ['top', 'right', 'bottom', 'left']
 const orientationFields = {
-  swing: ['Swing', [['in', 'Into room'], ['out', 'Out of room']]],
-  hinge: ['Hinge side', [['left', 'Left'], ['right', 'Right']]],
-  slide: ['Slide direction', [['left', 'Left'], ['right', 'Right']]],
+  swing: ['swing', [['in', 'intoRoom'], ['out', 'outOfRoom']]],
+  hinge: ['hinge', [['left', 'left'], ['right', 'right']]],
+  slide: ['slide', [['left', 'left'], ['right', 'right']]],
 }
-const label = key => String(key).replace(/[-_]/g, ' ').replace(/^./, c => c.toUpperCase())
 const metres = mm => mm / 1000
-const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 })
-const size = mm => number.format(metres(mm))
+const fittingKey = (kind,type) => kind.replace(/_([a-z])/g, (_,letter) => letter.toUpperCase()) + type
 const icon = (name, path = icons[name] ?? icons.item) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"></path></svg>`
 
 export class Controls {
-  constructor(root, callbacks) {
+  constructor(root, callbacks, language) {
     this.root = root
+    this.language = language
     this.callbacks = callbacks
     this.shell = root.ownerDocument.createElement('div')
     this.shell.className = 'floor-shell'
@@ -46,14 +45,14 @@ export class Controls {
         <div class="floor-authoring">
           <h2 class="floor-plan-title">
             <span class="floor-title-text"></span>
-            <input class="floor-title-input" aria-label="Plan title" placeholder="Floor plan" type="text" size="1" autocomplete="off" hidden>
+            <input class="floor-title-input" data-i18n-label="planTitle" data-i18n-placeholder="floorPlaceholder" type="text" size="1" autocomplete="off" hidden>
           </h2>
-          <div class="tool-group" role="group" aria-label="Drawing tools" hidden>
-            <button type="button" class="tool-button" data-tool="room" aria-pressed="false">${icon('room')}<span>Add room</span></button>
-            <select class="floor-furniture-select" name="furniture" aria-label="Add furniture">
-              <button type="button">${icon('item')}<span>Add furniture</span></button>
-              <option value="" class="furniture-placeholder">Add furniture</option>
-              ${ITEMS.map(kind => `<option value="${kind}">${icon(kind)}<span>${label(kind)}</span></option>`).join('')}
+          <div class="tool-group" role="group" data-i18n-label="tools" hidden>
+            <button type="button" class="tool-button" data-tool="room" aria-pressed="false">${icon('room')}<span data-i18n="addRoom"></span></button>
+            <select class="floor-furniture-select" name="furniture" data-i18n-label="addFurniture">
+              <button type="button">${icon('item')}<span data-i18n="addFurniture"></span></button>
+              <option value="" class="furniture-placeholder" data-i18n="addFurniture"></option>
+              ${ITEMS.map(kind => `<option value="${kind}" data-i18n-option="${kind}">${icon(kind)}<span></span></option>`).join('')}
             </select>
           </div>
         </div>
@@ -61,14 +60,14 @@ export class Controls {
       </div>
       <div class="floor-workspace">
         <div class="floor-palette" role="group" hidden></div>
-        <div class="floor-board" tabindex="0" role="group" aria-label="Floor plan canvas" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown">
+        <div class="floor-board" tabindex="0" role="group" data-i18n-label="canvas" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown">
           <div class="floor-drawing" tabindex="-1"></div>
-          <p class="floor-empty-hint" hidden>Click “Add room” to get started.</p>
-          <button type="button" class="floor-delete-room" hidden>Delete room</button>
+          <p class="floor-empty-hint" hidden data-i18n="emptyHint"></p>
+          <button type="button" class="floor-delete-room" hidden data-i18n="deleteRoom"></button>
           <dialog id="floor-inspector" class="floor-inspector" aria-labelledby="inspector-title">
             <div class="inspector-header">
-              <h3 id="inspector-title">Precise editing</h3>
-              <button type="button" class="inspector-close" aria-label="Close precise editing">×</button>
+              <h3 id="inspector-title" data-i18n="precise"></h3>
+              <button type="button" class="inspector-close" data-i18n-label="closePrecise">×</button>
             </div>
             <div class="inspector-body">
               <div class="floor-fields"></div>
@@ -79,6 +78,7 @@ export class Controls {
       </div>
       <div class="floor-message" role="status"></div>
     `
+    this.language.apply(this.shell)
     root.append(this.shell)
     const find = selector => this.shell.querySelector(selector)
     this.container = find('.floor-board')
@@ -212,13 +212,25 @@ export class Controls {
     if (returnFocus) (anchor ?? this.container).focus({preventScroll: true})
   }
 
-  notify(text) {
-    this.message.textContent = text || ''
+  notify(key, values) {
+    this.notification = key
+    this.notificationValues = values
+    this.message.textContent = key ? this.language.t(key,values) : ''
+  }
+
+  refreshLanguage() {
+    const {locale,direction} = this.language
+    this.shell.lang = locale
+    this.shell.dir = direction
+    this.language.apply(this.shell)
+    this.paletteTool = undefined
+    this.notify(this.notification,this.notificationValues)
   }
 
   update(state) {
     this.state = state
     const {plan, editable, tool, kind, selection, problem, viewOnly} = state
+    const {t} = this.language
     const canEdit = Boolean(plan && editable && !viewOnly)
     this.toolbar.hidden = !canEdit || (!state.allowAddRoom && !state.allowAddFurniture)
     this.addRoom.hidden = !state.allowAddRoom
@@ -231,7 +243,7 @@ export class Controls {
 
     const rooms = plan?.rooms ?? []
     const area = rooms.reduce((sum, room) => sum + roomArea(room) / 1e6, 0)
-    this.summary.textContent = plan ? `${rooms.length} ${rooms.length === 1 ? 'room' : 'rooms'} · ${number.format(area)} m²` : ''
+    this.summary.textContent = plan ? t('roomSummary',{count:rooms.length,area}) : ''
     if (problem || this.problem) this.notify(problem)
     this.problem = problem
     if (!canEdit) {
@@ -255,7 +267,7 @@ export class Controls {
     this.palette.hidden = choices.length === 0
     if (this.paletteTool !== tool) {
       this.paletteTool = tool
-      this.palette.setAttribute('aria-label', 'Floor finish')
+      this.palette.setAttribute('aria-label',t('floorFinish'))
       this.palette.replaceChildren(...choices.map(choice => {
         const button = this.root.ownerDocument.createElement('button')
         button.type = 'button'
@@ -265,7 +277,7 @@ export class Controls {
         swatch.dataset.floor = choice
         swatch.setAttribute('aria-hidden', 'true')
         button.append(swatch)
-        button.append(label(choice))
+        button.append(t(choice))
         return button
       }))
     }
@@ -279,17 +291,35 @@ export class Controls {
     const opening = plan.openings.find(entry => entry.id === id)
     this.deleteRoomButton.hidden = !canEdit || !room
     if (this.contextId && this.contextId !== id) this.closeInspector()
-    this.heading.textContent = this.contextId ? (room?.label ?? label(item?.kind ?? opening?.type ?? 'Opening')) : 'Precise editing'
+    this.heading.textContent = this.contextId ? (room?.label || t(item?.kind ?? opening?.type ?? 'opening')) : t('precise')
     this.updateSelection(room, item, opening)
     const key = JSON.stringify([this.contextId, tool, currentKind, room, item, opening, rooms.map(({id, label}) => [id, label]), tool === 'select' && plan])
-    if (this.fieldsKey !== key) {
+    if (this.fieldsKey !== key || this.fieldsLocale !== this.language.locale) {
+      const relabeling = this.fieldsKey === key
+      const values = relabeling ? [...this.fields.children].map(form =>
+        [...form.elements].filter(field => field.name).map(field => [field.name,field.value])) : undefined
       this.fieldsKey = key
+      this.fieldsLocale = this.language.locale
       const active = this.root.activeElement
       const form = active?.closest('form')
       const activeFormIndex = [...this.fields.children].indexOf(form)
       this.buildFields(plan, this.contextId ? 'select' : tool, currentKind, room, item, opening)
+      values?.forEach((entries,index) => {
+        const form = this.fields.children[index]
+        for (const [name,value] of entries) {
+          const field = form?.elements.namedItem(name)
+          if (field && field.localName === 'select' && field.value !== value) {
+            field.value = value
+            field.dispatchEvent(new Event('change'))
+          }
+        }
+        for (const [name,value] of entries) {
+          const field = form?.elements.namedItem(name)
+          if (field?.localName === 'input') field.value = value
+        }
+      })
       const nextForm = this.fields.children[activeFormIndex]
-      if (nextForm && form?.querySelector('legend').textContent === nextForm.querySelector('legend').textContent) {
+      if (nextForm && (relabeling || form?.querySelector('legend').textContent === nextForm.querySelector('legend').textContent)) {
         const nextControl = active.name ? nextForm.elements.namedItem(active.name) : nextForm.querySelector('button')
         nextControl?.focus({ preventScroll: true })
       }
@@ -297,7 +327,7 @@ export class Controls {
   }
 
   renderPlanTitle(plan, canEdit) {
-    const saved = plan?.title ?? (this.state.viewOnly ? this.drawing.querySelector('svg > title')?.textContent : '') ?? ''
+    const saved = plan?.title ?? (this.state.viewOnly ? this.state.renderedTitle : '') ?? ''
     if (!canEdit || this.savedTitle !== saved) this.titleEdit = false
     this.savedTitle = saved
     this.titleField.hidden = !canEdit
@@ -320,9 +350,11 @@ export class Controls {
 
   updateSelection(room, item, opening) {
     const entry = room ?? item ?? opening
-    const title = room?.label || label(item?.kind ?? opening?.type ?? 'Room')
-    const metrics = room ? `${number.format(roomArea(room) / 1e6)} m²` : item ? `${size(entry.w)} × ${size(entry.h)} m` : opening ? `${size(opening.width)} m wide` : ''
-    const key = JSON.stringify([entry?.id, title, metrics, !!room])
+    const {t,number,locale} = this.language
+    const size = value => number.format(metres(value))
+    const title = room?.label || t(item?.kind ?? opening?.type ?? 'room')
+    const metrics = room ? `${number.format(roomArea(room) / 1e6)} m²` : item ? `${size(entry.w)} × ${size(entry.h)} m` : opening ? `${size(opening.width)} m` : ''
+    const key = JSON.stringify([entry?.id, title, metrics, !!room, locale])
     if (key === this.selectionKey) return
     this.selectionKey = key
     this.selection.replaceChildren()
@@ -330,8 +362,8 @@ export class Controls {
     const text = this.root.ownerDocument.createElement('span')
     text.textContent = `${title} · ${metrics}`
     this.selection.append(text)
-    if (item) this.selection.append(this.action('Rotate', () => this.commit({ action: 'rotate', id: item.id })))
-    if (!room) this.selection.append(this.action('Delete', () => this.commit({ action: 'delete', id: entry.id })))
+    if (item) this.selection.append(this.action(t('rotate'), () => this.commit({ action: 'rotate', id: item.id })))
+    if (!room) this.selection.append(this.action(t('delete'), () => this.commit({ action: 'delete', id: entry.id })))
   }
 
   action(title, run) {
@@ -393,7 +425,7 @@ export class Controls {
             input.append(group)
             continue
           }
-          const [value, text] = Array.isArray(option) ? option : [option, label(option)]
+          const [value, text] = Array.isArray(option) ? option : [option, this.language.t(option)]
           const node = document.createElement('option')
           node.value = value
           node.textContent = text
@@ -433,41 +465,42 @@ export class Controls {
   }
 
   buildFields(plan, tool, kind, room, item, opening) {
+    const {t} = this.language
     this.fields.replaceChildren()
     const command = (title, fields, submit, make) =>
       this.form(title, fields, submit, fields => this.commit(make(fields)))
     const position = (x, y) => [['x', 'X (m)', metres(x)], ['y', 'Y (m)', metres(y)]]
     const millimetres = value => Math.round(Number(value) * 1000)
-    const roomOptions = plan.rooms.map(({id, label}) => [id, label || 'Room'])
+    const roomOptions = plan.rooms.map(({id, label}) => [id, label || t('room')])
     if (tool === 'room') {
       const outside = plan.rooms.reduce((last, room) => !last || room.x + room.w > last.x + last.w ? room : last, null)
-      command('Draw room', [...position(outside ? outside.x + outside.w : 0, outside?.y ?? 0), ['w', 'Width (m)', 4], ['h', 'Depth (m)', 3]], 'Add room',
+      command(t('drawRoom'), [...position(outside ? outside.x + outside.w : 0, outside?.y ?? 0), ['w', t('width'), 4], ['h', t('depth'), 3]], t('addRoom'),
         ({x, y, w, h}) => ({action: 'room', x: millimetres(x), y: millimetres(y), w: millimetres(w), h: millimetres(h), floor: kind}))
     } else if (tool === 'item') {
-      command('Place furniture', position(0, 0), 'Add furniture',
+      command(t('placeFurniture'), position(0, 0), t('addFurniture'),
         ({x, y}) => ({action: 'item', kind, x: millimetres(x), y: millimetres(y)}))
     } else if (!this.contextId) {
       const options = [['', 'No selection'], ...roomOptions,
-        ...plan.items.map(({id, kind}) => [id, label(kind)]),
-        ...plan.openings.map(({id, type, room}) => [id, `${label(type)} · ${plan.rooms.find(entry => entry.id === room)?.label || 'Room'}`]),
+        ...plan.items.map(({id, kind}) => [id, t(kind)]),
+        ...plan.openings.map(({id, type, room}) => [id, `${t(type)} · ${plan.rooms.find(entry => entry.id === room)?.label || t('room')}`]),
       ]
-      this.form('Selection', [['id', 'Element', room?.id ?? item?.id ?? opening?.id ?? '', options]], 'Select',
+      this.form(t('selection'), [['id', t('element'), room?.id ?? item?.id ?? opening?.id ?? '', options]], 'Select',
         ({id}) => this.callbacks.select(id || null))
     }
 
     if (tool !== 'select') return
     if (room) {
-      command('Room name', [['label', 'Name', room.label]], 'Rename', ({label}) => ({action: 'rename', id: room.id, label}))
-      command('Room position', position(room.x,room.y), 'Move room',
+      command(t('roomName'), [['label', t('name'), room.label]], t('rename'), ({label}) => ({action: 'rename', id: room.id, label}))
+      command(t('roomPosition'), position(room.x,room.y), t('moveRoom'),
         ({x,y}) => ({action:'moveRoom', id:room.id, x:millimetres(x), y:millimetres(y)}))
-      command('Floor finish', [['floor', 'Finish', room.floor, FLOORS]], 'Apply finish', ({floor}) => ({action: 'floor', id: room.id, floor}))
+      command(t('floorFinish'), [['floor', t('finish'), room.floor, FLOORS]], t('applyFinish'), ({floor}) => ({action: 'floor', id: room.id, floor}))
       const edges = roomEdges(room)
-      const edgeOptions = edges.map(({side}, index) => [side, sides.includes(side) ? label(side) : `Wall ${index + 1}`])
+      const edgeOptions = edges.map(({side}, index) => [side, sides.includes(side) ? t(side) : t('numberedWall',{number:index + 1})])
       const initialEdge = edges.find(edge => edge.side === 'right') ?? edges[0]
-      command('Walls', [
-        ['side', 'Wall', initialEdge?.side ?? 'right', edgeOptions],
-        ['value', 'Wall coordinate (m)', metres(initialEdge?.line ?? room.x + room.w)],
-      ], 'Move wall', ({side, value}) => ({action: 'resize', id: room.id, side, value: millimetres(value)}))
+      command(t('walls'), [
+        ['side', t('wall'), initialEdge?.side ?? 'right', edgeOptions],
+        ['value', t('wallCoordinate'), metres(initialEdge?.line ?? room.x + room.w)],
+      ], t('moveWall'), ({side, value}) => ({action: 'resize', id: room.id, side, value: millimetres(value)}))
       const form = this.fields.lastElementChild
       form.elements.side.addEventListener('change', () => {
         const edge = edges.find(entry => entry.side === form.elements.side.value)
@@ -476,11 +509,11 @@ export class Controls {
     }
     if (!this.contextId && !item && !opening && roomOptions.length) {
       const openingRoom = plan.rooms.find(entry => entry.id === (room?.id ?? roomOptions[0][0]))
-      const openingSides = roomEdges(openingRoom).map(({side}, index) => [side, sides.includes(side) ? label(side) : `Wall ${index + 1}`])
-      const placeOpening = command('Place opening', [
-        ['room', 'Room', room?.id ?? roomOptions[0][0], roomOptions],
-        ['side', 'Wall', openingSides[0]?.[0] ?? 'top', openingSides], ['offset', 'Center along wall (m)', 0.5],
-      ], 'Add opening', ({room, side, offset}) => ({action:'opening', type:'opening', kind:'opening', room, side, offset:millimetres(offset)}))
+      const openingSides = roomEdges(openingRoom).map(({side}, index) => [side, sides.includes(side) ? t(side) : t('numberedWall',{number:index + 1})])
+      const placeOpening = command(t('placeOpening'), [
+        ['room', t('room'), room?.id ?? roomOptions[0][0], roomOptions],
+        ['side', t('wall'), openingSides[0]?.[0] ?? 'top', openingSides], ['offset', t('offset'), 0.5],
+      ], t('addOpening'), ({room, side, offset}) => ({action:'opening', type:'opening', kind:'opening', room, side, offset:millimetres(offset)}))
       placeOpening.elements.room.addEventListener('change', () => {
         const selectedRoom = plan.rooms.find(entry => entry.id === placeOpening.elements.room.value)
         const select = placeOpening.elements.side
@@ -488,34 +521,34 @@ export class Controls {
         select.replaceChildren(...roomEdges(selectedRoom).map(({side}, index) => {
           const option = this.root.ownerDocument.createElement('option')
           option.value = side
-          option.textContent = sides.includes(side) ? label(side) : `Wall ${index + 1}`
+          option.textContent = sides.includes(side) ? t(side) : t('numberedWall',{number:index + 1})
           return option
         }))
         if ([...select.options].some(option => option.value === previous)) select.value = previous
       })
     }
     if (item) {
-      command('Move furniture', position(item.x, item.y), 'Move',
+      command(t('moveFurniture'), position(item.x, item.y), t('move'),
         ({x, y}) => ({action: 'move', id: item.id, x: millimetres(x), y: millimetres(y)}))
     }
     if (opening) {
       const optionNames = ['hinge', 'swing', 'slide']
       const openingChoice = (type, kind) => `${type}:${kind}`
       const choices = [
-        { label: 'Plain opening', options: [[openingChoice('opening', 'opening'), 'Plain opening']] },
-        { label: 'Doors', options: DOORS.map(kind => [openingChoice('door', kind), `${label(kind)} door`]) },
-        { label: 'Windows', options: WINDOWS.map(kind => [openingChoice('window', kind), `${label(kind)} window`]) },
+        { label: t('plainOpening'), options: [[openingChoice('opening', 'opening'), t('plainOpening')]] },
+        { label: t('doors'), options: DOORS.map(kind => [openingChoice('door', kind), t(fittingKey(kind,'Door'))]) },
+        { label: t('windows'), options: WINDOWS.map(kind => [openingChoice('window', kind), t(fittingKey(kind,'Window'))]) },
       ]
       const selectedChoice = openingChoice(opening.type, opening.kind)
-      const form = command('Edit opening', [
-        ['choice', 'Fitting', selectedChoice, choices],
-        ['width', 'Width (m)', metres(opening.width)],
-        ['offset', 'Center along wall (m)', metres(opening.offset)],
+      const form = command(t('editOpening'), [
+        ['choice', t('fitting'), selectedChoice, choices],
+        ['width', t('width'), metres(opening.width)],
+        ['offset', t('offset'), metres(opening.offset)],
         ...optionNames.map(name => {
           const [title, options] = orientationFields[name]
-          return [name, title, opening[name] ?? '', [['', 'Automatic'], ...options], true]
+          return [name, t(title), opening[name] ?? '', [['', 'Automatic'], ...options.map(([value,key]) => [value,t(key)])], true]
         }),
-      ], 'Apply', ({ choice, width, offset, ...orientation }) => {
+      ], t('apply'), ({ choice, width, offset, ...orientation }) => {
         const [type, kind] = choice.split(':')
         return ({
           action: 'changeOpening', id: opening.id, type, kind,

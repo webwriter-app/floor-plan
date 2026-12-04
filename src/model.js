@@ -1,3 +1,4 @@
+import { PlanError } from "./localization.js";
 import {needsRoomTiles, polygonRoom, remainingFloor, roomArea, roomContains, roomEdges, roomRings, roomsOverlap, roomTiles, translatedRoom} from "./room-geometry.js";
 
 export {roomArea, roomContains, roomEdges} from "./room-geometry.js";
@@ -57,9 +58,9 @@ export function openingOptions(type, kind) {
 }
 
 function validateOpeningOption(key, value, supported) {
-  if (!supported.includes(key)) throw new Error(`The selected opening style does not support ${key}.`);
+  if (!supported.includes(key)) throw new PlanError("openingOption", `The selected opening style does not support ${key}.`);
   const choices = key === "swing" ? ["in", "out"] : ["left", "right"];
-  if (!choices.includes(value)) throw new Error(`Choose ${choices.join(" or ")} for ${key}.`);
+  if (!choices.includes(value)) throw new PlanError("openingOption", `Choose ${choices.join(" or ")} for ${key}.`);
 }
 
 export function defaultPlan() {
@@ -132,7 +133,7 @@ function wallsFor(rooms) {
 function openingSpan(rooms, opening) {
   const room = rooms.find(r => r.id === opening.room);
   const e = room && edge(room, opening.side);
-  if (!e) throw new Error("Choose a room wall for the opening.");
+  if (!e) throw new PlanError("chooseWall");
   const center = e.start + opening.offset;
   return { ...e, start: center - opening.width / 2, end: center + opening.width / 2 };
 }
@@ -155,33 +156,33 @@ function validRoomRings(room) {
 
 function validate(plan, walls = wallsFor(plan.rooms)) {
   if (plan.title !== undefined && (typeof plan.title !== "string" || /[\u0000-\u0009\u000b-\u001f\u007f]/.test(plan.title))) {
-    throw new Error("The plan name contains unsupported characters.");
+    throw new PlanError("invalidPlanName");
   }
   const ids = new Set(walls.map(wall => wall.id));
   for (const entry of [...plan.rooms, ...plan.items, ...plan.openings]) {
     if (typeof entry.id !== "string" || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(entry.id) || ids.has(entry.id)) {
-      throw new Error("Each plan element needs a unique identifier.");
+      throw new PlanError("uniqueId");
     }
     ids.add(entry.id);
   }
 
   for (const [i, room] of plan.rooms.entries()) {
     if (!dimensionsValid(room) || room.w < minimumRoom || room.h < minimumRoom) {
-      throw new Error("Rooms must be at least 600 mm wide and tall.");
+      throw new PlanError("minimumRoom");
     }
-    if (!FLOORS.includes(room.floor)) throw new Error("Choose a floor finish.");
+    if (!FLOORS.includes(room.floor)) throw new PlanError("chooseFinish");
     if (typeof room.label !== "string" || /[\u0000-\u0009\u000b-\u001f\u007f]/.test(room.label)) {
-      throw new Error("The room name contains unsupported characters.");
+      throw new PlanError("invalidRoomName");
     }
-    if (room.rings && (!validRoomRings(room) || roomArea(room) <= 0)) throw new Error("The room boundary must enclose a floor.");
+    if (room.rings && (!validRoomRings(room) || roomArea(room) <= 0)) throw new PlanError("invalidBoundary");
     if (plan.rooms.slice(0, i).some(other => roomsOverlap(room,other))) {
-      throw new Error("Rooms cannot overlap.");
+      throw new PlanError("overlapRooms");
     }
   }
 
   for (const item of plan.items) {
     if (!dimensionsValid(item) || !ITEMS.includes(item.kind) || ![0, 90, 180, 270].includes(item.rotation)) {
-      throw new Error("This furnishing has invalid dimensions, category, or rotation.");
+      throw new PlanError("invalidFurniture");
     }
   }
 
@@ -189,7 +190,7 @@ function validate(plan, walls = wallsFor(plan.rooms)) {
   for (const opening of plan.openings) {
     if (defaultWidth(opening.type, opening.kind) === undefined || !Number.isSafeInteger(opening.offset) ||
         !Number.isSafeInteger(opening.width) || opening.width < 300) {
-      throw new Error("Choose an opening type and a width of at least 300 mm.");
+      throw new PlanError("chooseOpening");
     }
     const supported = openingOptions(opening.type, opening.kind);
     for (const key of optionalOpeningKeys) {
@@ -198,10 +199,10 @@ function validate(plan, walls = wallsFor(plan.rooms)) {
     const span = openingSpan(plan.rooms, opening);
     const roomEdge = edge(plan.rooms.find(room => room.id === opening.room), opening.side);
     if (!hostsOpening(roomEdge, span) || !walls.some(wall => hostsOpening(wall, span))) {
-      throw new Error("The opening must fit on one wall segment, with 100 mm clearance at each end.");
+      throw new PlanError("openingFit");
     }
     if (spans.some(other => sameLine(other, span) && overlap(span.start, span.end, other.start, other.end))) {
-      throw new Error("Openings cannot overlap.");
+      throw new PlanError("overlapOpenings");
     }
     spans.push(span);
   }
@@ -363,7 +364,7 @@ function nextId(plan, prefix) {
 }
 
 function replaceById(list, id, update) {
-  if (!list.some(entry => entry.id === id)) throw new Error("This plan element no longer exists.");
+  if (!list.some(entry => entry.id === id)) throw new PlanError("missingElement");
   return list.map(entry => entry.id === id ? update(entry) : entry);
 }
 
@@ -373,7 +374,7 @@ export function fitOpening(plan, command) {
   const preferredWidth = defaultWidth(type, kind);
   const roomEdge = room && edge(room, side);
   if (!roomEdge || preferredWidth === undefined || !Number.isFinite(offset)) {
-    throw new Error("Choose a room wall and an opening style.");
+    throw new PlanError("chooseOpeningStyle");
   }
 
   const target = roomEdge.start + offset;
@@ -403,7 +404,7 @@ export function fitOpening(plan, command) {
   // Keep the selected width when there is space, and place the center nearest the pointer.
   choices.sort((a, b) => b.width - a.width || Math.abs(a.center - target) - Math.abs(b.center - target));
   const choice = choices[0];
-  if (!choice) throw new Error("There is no space for another opening on that wall.");
+  if (!choice) throw new PlanError("noOpeningSpace");
   return {
     id: nextId(plan, "gap"), room: roomId, side, type, kind, offset: choice.center - roomEdge.start, width: choice.width,
   };
@@ -411,7 +412,7 @@ export function fitOpening(plan, command) {
 
 function changeOpening(opening, command) {
   const type = command.type ?? opening.type;
-  if (!Object.hasOwn(openingWidths, type)) throw new Error("Choose an opening type and a width of at least 300 mm.");
+  if (!Object.hasOwn(openingWidths, type)) throw new PlanError("chooseOpening");
   const typeDefault = { door: "hinged", window: "fixed", opening: "opening" }[type];
   const requestedKind = command.kind ?? opening.kind;
   const kind = command.kind === undefined && defaultWidth(type, requestedKind) === undefined
@@ -440,7 +441,7 @@ function rotateItem(item) {
 function resizeRoom(plan, { id, side, value }) {
   const original = plan.rooms.find(room => room.id === id);
   const target = original && edge(original, side);
-  if (!target || !Number.isSafeInteger(value)) throw new Error("Choose a room wall to resize.");
+  if (!target || !Number.isSafeInteger(value)) throw new PlanError("chooseResizeWall");
   if (value === target.line) return plan;
 
   const moved = new Map();
@@ -480,7 +481,7 @@ function resizeRoom(plan, { id, side, value }) {
       const k = (i+1) % ring.length;
       for (const axis of [0,1]) {
         if (Math.sign(ring[k][axis]-point[axis]) !== Math.sign(before[j][k][axis]-before[j][i][axis])) {
-          throw new Error("The moved wall would cross another wall of this room.");
+          throw new PlanError("crossedWall");
         }
       }
     }
@@ -498,8 +499,8 @@ function resizeRoom(plan, { id, side, value }) {
 
 function placeRoom(plan, placed, original = null) {
   const {id, x, y} = placed;
-  if (!dimensionsValid(placed)) throw new Error("Choose a valid room position.");
-  if (placed.w < minimumRoom || placed.h < minimumRoom) throw new Error("Rooms must be at least 600 mm wide and tall.");
+  if (!dimensionsValid(placed)) throw new PlanError("invalidPosition");
+  if (placed.w < minimumRoom || placed.h < minimumRoom) throw new PlanError("minimumRoom");
   if (original && x === original.x && y === original.y) return plan;
 
   const ids = new Set([...plan.rooms, ...plan.items, ...plan.openings].map(entry => entry.id));
@@ -516,7 +517,7 @@ function placeRoom(plan, placed, original = null) {
     if (room.id === id) { pieces.set(id,[placed]); continue; }
     const rest = remainingFloor(room, placed);
     if (rest.some(part => part.w < minimumRoom || part.h < minimumRoom)) {
-      throw new Error("This placement would leave a room narrower than 600 mm. Place it closer to the edge or leave more space.");
+      throw new PlanError("narrowRoom");
     }
     pieces.set(room.id, rest.map((part,i) => i === 0 ? part
       : {...part, id:allocate(), label:`${room.label || 'Room'} ${i+1}`}));
@@ -565,7 +566,7 @@ export function applyEdit(plan, command) {
   switch (action) {
     case "room": {
       const { w, h, floor = FLOORS[0] } = command;
-      const room = { id: nextId(plan, "room"), x, y, w, h, label: `Room ${plan.rooms.length + 1}`, floor };
+      const room = { id: nextId(plan, "room"), x, y, w, h, label: command.label ?? `Room ${plan.rooms.length + 1}`, floor };
       updated = placeRoom(plan, room);
       break;
     }
@@ -574,7 +575,7 @@ export function applyEdit(plan, command) {
       break;
     case "moveRoom": {
       const original = plan.rooms.find(room => room.id === id);
-      if (!original) throw new Error("This room no longer exists.");
+      if (!original) throw new PlanError("missingRoom");
       updated = placeRoom(plan, translatedRoom(original,x,y), original);
       break;
     }
@@ -589,7 +590,7 @@ export function applyEdit(plan, command) {
       updated = { ...plan, rooms: replaceById(plan.rooms, id, room => ({ ...room, floor: command.floor })) };
       break;
     case "item": {
-      if (!ITEMS.includes(command.kind)) throw new Error("Choose a furniture category.");
+      if (!ITEMS.includes(command.kind)) throw new PlanError("chooseFurniture");
       const item = { id: nextId(plan, "item"), kind: command.kind, x, y, ...itemSize(command.kind), rotation: 0 };
       updated = { ...plan, items: [...plan.items, item] };
       break;
@@ -615,14 +616,14 @@ export function applyEdit(plan, command) {
       };
       break;
     default:
-      throw new Error("Unknown floor plan edit.");
+      throw new PlanError("unknownEdit");
   }
   return validate(updated);
 }
 
 // The renderer's floor tiles for an enclosed hole carry separate area stamps.
 // Present one label and the area of the whole authored room in the SVG.
-export function correctRoomAreas(svg, plan) {
+export function correctRoomAreas(svg, plan, format = value => value.toFixed(1)) {
   if (!plan?.rooms.some(needsRoomTiles)) return;
   const rooms = new Map(plan.rooms.map(room => [room.id,room]));
   const areas = new Map();
@@ -632,6 +633,6 @@ export function correctRoomAreas(svg, plan) {
     else if (rooms.has(id) && needsRoomTiles(rooms.get(id))) areas.set(id,text);
   }
   for (const [id,text] of areas) {
-    text.textContent = `${(roomArea(rooms.get(id))/1e6).toFixed(1)} m²`;
+    text.textContent = `${format(roomArea(rooms.get(id))/1e6)} m²`;
   }
 }

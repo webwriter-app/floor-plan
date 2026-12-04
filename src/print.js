@@ -117,17 +117,20 @@ export class PrintPlan {
       return
     }
     const source = host.compiled?.pages?.[host.levelIndex]?.svg || host.compiled?.svg || ''
-    const heading = host.plan?.title || (!host.plan && source && sanitizeSvg(source,{doc:host.ownerDocument,parser:new DOMParser()})?.querySelector?.('title')?.textContent) || 'Floor plan'
-    if (source === this.source && heading === this.title) return
+    const {locale, t, number} = host.language
+    const heading = host.plan?.title || (!host.plan && source && sanitizeSvg(source,{doc:host.ownerDocument,parser:new DOMParser()})?.querySelector?.('title')?.textContent) || t('floorPlaceholder')
+    if (source === this.source && heading === this.title && locale === this.locale) return
     this.source = source
     this.title = heading
+    this.locale = locale
+    this.figure.lang = locale
     const svg = source && sanitizeSvg(source,{doc:host.ownerDocument,parser:new DOMParser()})
     this.heading.textContent = heading
     if (!svg) {
-      this.sheet.replaceChildren(host.ownerDocument.createTextNode('This plan could not be drawn.'))
+      this.sheet.replaceChildren(host.ownerDocument.createTextNode(t('drawFailed')))
       return
     }
-    correctRoomAreas(svg,host.plan)
+    correctRoomAreas(svg,host.plan,number.format)
     svg.querySelector(':scope > rect')?.remove()
     svg.setAttribute('role','img')
     svg.setAttribute('aria-label',this.heading.textContent)
@@ -137,6 +140,8 @@ export class PrintPlan {
     }
     svg.style.cssText = 'display:block;width:100%;height:auto;max-height:180mm;background:transparent'
     this.sheet.replaceChildren(svg)
+    const north = [...svg.children].find(isNorthLegend)
+    if (north) north.querySelector('text').textContent = t('northSymbol')
     addPrintHeader(svg,this.heading.textContent)
   }
   disconnect() {

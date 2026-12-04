@@ -131,7 +131,12 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 4px;
+  min-inline-size: 0;
+  max-inline-size: 100%;
 }
+
+.tool-group > *, .floor-palette button { max-inline-size: 100%; }
+.tool-group button, .floor-palette button, .floor-inspector button { overflow-wrap: break-word; }
 
 .floor-palette {
   padding: 5px 10px;
@@ -213,6 +218,7 @@
 .floor-shell .floor-furniture-select {
   padding: 3px 7px;
   inline-size: 9.4em;
+  max-inline-size: 100%;
   min-block-size: var(--target);
   font-size: 12px; font-weight: 400;
   cursor: pointer;
@@ -234,6 +240,7 @@
     inline-size: min(18rem, calc(100dvw - 1rem));
   }
   .floor-furniture-select option { display: flex; align-items: center; gap: 7px; padding: 6px 8px; border-radius: 3px; cursor: pointer; }
+  .floor-furniture-select option span { min-inline-size: 0; overflow-wrap: break-word; }
   .floor-furniture-select .furniture-placeholder { display: none; }
   .floor-furniture-select option::checkmark { display: none; }
   .floor-furniture-select option:checked { font-weight: 700; box-shadow: inset 0 0 0 1px currentColor; }

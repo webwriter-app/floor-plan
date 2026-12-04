@@ -1,7 +1,7 @@
 import { lint } from '@chanmeng666/archlang'
+import { PlanLanguage } from './localization.js'
 
 let nextStatusId = 0
-const formatMetres = new Intl.NumberFormat(undefined, {maximumFractionDigits: 2})
 
 function lineAndColumn(source, offset) {
   if (!Number.isFinite(offset)) return null
@@ -21,18 +21,19 @@ function valueOfNumber(node) {
   return Number.isFinite(node?.value) ? node.value : null
 }
 
-function roomDescription(node) {
-  if (node?.kind !== 'room') return node?.id ? `${String(node.kind || 'Element')} ${node.id}` : ''
-  const name = node.label?.parts?.join('') || node.id || 'Room'
+function roomDescription(node, language) {
+  const {t,number} = language
+  if (node?.kind !== 'room') return node?.id ? `${t('element')} ${node.id}` : ''
+  const name = node.label?.parts?.join('') || node.id || t('room')
   const x = valueOfNumber(node.at?.x)
   const y = valueOfNumber(node.at?.y)
   const position = x === null || y === null
     ? ''
-    : ` · (${formatMetres.format(x / 1000)}, ${formatMetres.format(y / 1000)}) m`
-  return `Room “${name}”${position}`
+    : ` · (${number.format(x / 1000)}, ${number.format(y / 1000)}) m`
+  return t('roomContext',{name}) + position
 }
 
-function normalizeDiagnostic(source, compiled, value, fallbackSeverity) {
+function normalizeDiagnostic(source, compiled, value, fallbackSeverity, language) {
   if (!value) return null
   const severity = value.severity ?? fallbackSeverity
   if (!['error', 'warning'].includes(severity)) return null
@@ -49,17 +50,17 @@ function normalizeDiagnostic(source, compiled, value, fallbackSeverity) {
     message,
     line,
     column,
-    context: roomDescription(node),
+    context: roomDescription(node,language),
   }
 }
 
-export function collectPlanDiagnostics(source = '', compiled = null, blockProblem = '') {
+export function collectPlanDiagnostics(source = '', compiled = null, blockProblem = '', language = new PlanLanguage()) {
   const diagnostics = []
   const seen = new Set()
   const tileOwners = new Map(Array.from(source.matchAll(/^\s*room id=(\w+).* # ww-floor (\w+)$/gm),
     ([,tile,room]) => [tile,room]))
   const add = (value, severity) => {
-    const diagnostic = normalizeDiagnostic(source, compiled, value, severity)
+    const diagnostic = normalizeDiagnostic(source, compiled, value, severity, language)
     if (!diagnostic) return
     const key = [diagnostic.severity, diagnostic.message, diagnostic.line ?? '', diagnostic.column ?? ''].join('\u0000')
     if (seen.has(key)) return
@@ -100,18 +101,14 @@ export function collectPlanDiagnostics(source = '', compiled = null, blockProble
   })
 }
 
-function diagnosticCountLabel(errors, warnings) {
-  const parts = []
-  if (errors) parts.push(`${errors} ${errors === 1 ? 'error' : 'errors'}`)
-  if (warnings) parts.push(`${warnings} ${warnings === 1 ? 'warning' : 'warnings'}`)
-  return parts.length ? parts.join(' and ') : 'no issues'
-}
+const diagnosticKeys = {W_ROOM_DISCONNECTED:'roomDisconnected', W_BOUNDARY_NO_WALL:'missingWall'}
 
 export class PlanStatus {
-  constructor(workspace) {
+  constructor(workspace, language) {
     const document = workspace.ownerDocument
     const id = `plan-status-popover-${++nextStatusId}`
     this.workspace = workspace
+    this.language = language
     this.root = document.createElement('div')
     this.root.className = 'plan-status'
     this.root.innerHTML = `
@@ -120,8 +117,8 @@ export class PlanStatus {
         <span class="plan-status-count" aria-hidden="true"></span>
       </button>
       <section class="plan-status-popover" id="${id}" popover="auto" aria-labelledby="${id}-heading">
-        <h3 class="plan-status-heading" id="${id}-heading">Plan diagnostics</h3>
-        <ul class="plan-status-list" aria-label="Plan diagnostics"></ul>
+        <h3 class="plan-status-heading" id="${id}-heading" data-i18n="diagnostics"></h3>
+        <ul class="plan-status-list" data-i18n-label="diagnostics"></ul>
       </section>`
     workspace.append(this.root)
     this.button = this.root.querySelector('.plan-status-trigger')
@@ -135,21 +132,23 @@ export class PlanStatus {
   }
 
   update(source, compiled, blockProblem = '') {
-    const diagnostics = collectPlanDiagnostics(source, compiled, blockProblem)
+    const {t, locale, number} = this.language
+    const localizedBlockProblem = blockProblem && t(blockProblem)
+    const diagnostics = collectPlanDiagnostics(source, compiled, localizedBlockProblem, this.language)
     const errors = diagnostics.filter(entry => entry.severity === 'error').length
     const warnings = diagnostics.length - errors
     const state = diagnostics.length ? 'warning' : 'valid'
-    const accessibleName = `Plan status: ${diagnosticCountLabel(errors, warnings)}`
+    const accessibleName = t('status',{errors,warnings})
     this.button.dataset.state = state
     this.button.setAttribute('aria-label', accessibleName)
     this.button.querySelector('.plan-status-symbol').textContent = state === 'valid' ? '✓' : '⚠'
-    this.button.querySelector('.plan-status-count').textContent = diagnostics.length ? String(diagnostics.length) : ''
+    this.button.querySelector('.plan-status-count').textContent = diagnostics.length ? number.format(diagnostics.length) : ''
 
     this.list.replaceChildren()
     if (!diagnostics.length) {
       const item = this.workspace.ownerDocument.createElement('li')
       item.className = 'plan-status-empty'
-      item.textContent = 'No errors or warnings.'
+      item.textContent = t('noIssues')
       this.list.append(item)
       return
     }
@@ -158,16 +157,28 @@ export class PlanStatus {
       item.className = `plan-status-item plan-status-item-${diagnostic.severity}`
       const severity = this.workspace.ownerDocument.createElement('span')
       severity.className = 'plan-status-severity'
-      severity.textContent = diagnostic.severity === 'error' ? 'Error' : 'Warning'
+      severity.textContent = t(diagnostic.severity)
       const message = this.workspace.ownerDocument.createElement('span')
       message.className = 'plan-status-message'
-      message.textContent = diagnostic.message
+      const localized = !locale.startsWith('en-') && diagnostic.message !== localizedBlockProblem
+      message.textContent = localized
+        ? t(diagnosticKeys[diagnostic.code] ?? (diagnostic.severity === 'error' ? 'rendererError' : 'rendererWarning'))
+        : diagnostic.message
       item.append(severity, message)
       if (diagnostic.context || diagnostic.line) {
         const detail = this.workspace.ownerDocument.createElement('small')
         detail.className = 'plan-status-detail'
-        detail.textContent = [diagnostic.context, diagnostic.line ? `Line ${diagnostic.line}${diagnostic.column ? `, column ${diagnostic.column}` : ''}` : ''].filter(Boolean).join(' · ')
+        const {line,column} = diagnostic
+        detail.textContent = [diagnostic.context, line ? t(column ? 'lineColumn' : 'line',{line,column}) : ''].filter(Boolean).join(' · ')
         item.append(detail)
+      }
+      if (localized) {
+        const details = this.workspace.ownerDocument.createElement('details')
+        details.lang = 'en'
+        const summary = this.workspace.ownerDocument.createElement('summary')
+        summary.textContent = 'ArchLang'
+        details.append(summary,diagnostic.message)
+        item.append(details)
       }
       this.list.append(item)
     }

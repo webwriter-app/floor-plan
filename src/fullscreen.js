@@ -1,7 +1,7 @@
 // Native fullscreen is local to this instance. A top-layer fallback fills the
 // containing window when an embedding frame does not grant screen access.
 export class Fullscreen {
-  constructor(shell) {
+  constructor(shell, language) {
     this.shell = shell
     const doc = shell.ownerDocument
     const host = shell.getRootNode().host
@@ -12,7 +12,7 @@ export class Fullscreen {
     button.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path></path></svg>'
     const sync = () => {
       const on = doc.fullscreenElement === host || shell.hasAttribute('data-expanded')
-      button.setAttribute('aria-label', on ? 'Exit fullscreen' : 'Enter fullscreen')
+      button.setAttribute('aria-label', language.t(on ? 'exitFullscreen' : 'enterFullscreen'))
       button.title = button.getAttribute('aria-label')
       button.querySelector('path').setAttribute('d',on
         ? 'M9 3v6H3m12-6v6h6M3 15h6v6m6 0v-6h6'

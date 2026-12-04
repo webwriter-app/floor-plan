@@ -1,12 +1,12 @@
 import {adaptPlan, buildMesh} from '@chanmeng666/archlang-3d'
 import {mountReplay, replayPayload} from '@chanmeng666/archlang-3d/browser'
+import {PlanError} from './localization.js'
 
 // Use the original viewer's completed model and orbit camera. No replay loop
 // runs while the viewer is idle, and leaving 3D releases its WebGL context.
 export function mountPlan(canvas, source, svg, camera) {
   const adapted = adaptPlan(source)
-  if (!adapted.ok) throw Error(adapted.refusal.code === 'E3D_NO_WALLS'
-    ? 'This plan has no walls to display in 3D.' : 'This plan could not be displayed in 3D.')
+  if (!adapted.ok) throw new PlanError(adapted.refusal.code === 'E3D_NO_WALLS' ? 'noWalls3D' : 'failed3D')
   const size = () => {
     const {width:w, height:h} = canvas.parentElement.getBoundingClientRect()
     const ratio = Math.min(canvas.ownerDocument.defaultView.devicePixelRatio || 1, 2, Math.sqrt(2400000/Math.max(1,w*h)))
