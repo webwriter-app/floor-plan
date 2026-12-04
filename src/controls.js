@@ -1,51 +1,28 @@
+import { keepWidgetInputLocal } from './history.js'
 import { FLOORS, DOORS, WINDOWS, ITEMS, openingOptions } from './model.js'
 
 const icons = {
-  select: 'M6 3l12 9-6 1-3 6z',
   room: 'M4 4h16v16H4z M11 20h5',
   item: 'M5 10V6h14v4 M5 10H3v8h18v-8h-2v4H5z M5 18v2 M19 18v2',
-  door: 'M5 20V4h13v16 M5 4l9 3v15l-9-2 M11 13h.1',
-  window: 'M4 5h16v14H4z M12 5v14 M4 12h16',
-  opening: 'M3 9h6v6H3 M21 9h-6v6h6 M9 12h6',
-  bed: 'M3 18V7 M3 15h18v5 M3 10h6v5 M9 10h10l2 5',
-  table: 'M4 9h16v5H4z M6 14v6 M18 14v6',
-  chair: 'M7 4h10v10H7z M7 14L5 20 M17 14l2 6',
-  desk: 'M3 7h18v8H3z M5 15v5 M19 15v5 M15 7v8',
-  sink: 'M4 10h16v8H4z M8 10V6h4 M9 14h6',
-  toilet: 'M7 4h10v7H7z M7 11h10c0 6-2 8-5 8s-5-2-5-8z',
-  armchair: 'M7 10V6h10v4 M7 10H4v8h16v-8h-3v4H7z M6 18v2 M18 18v2',
-  bookshelf: 'M6 4h12v16H6z M6 12h12 M9 7v3 M12 7v3 M15 7v3 M9 14v4 M12 14v4 M15 14v4',
-  wardrobe: 'M5 4h14v16H5z M12 4v16 M9 11v2 M15 11v2',
-  fridge: 'M7 3h10v18H7z M7 10h10 M10 6v2 M10 13v3',
-  stove: 'M5 4h14v16H5z M5 10h14 M8 7h.1 M11 7h.1 M14 7h.1 M8 13h8v4H8z',
-  shower: 'M4 4h16v16H4z M4 4l16 16 M12 9h3v3 M9 15h3v-3',
-  rug: 'M3 9h2 M3 12h2 M3 15h2 M19 9h2 M19 12h2 M19 15h2 M5 7h14v10H5z M9 9l-2 3 2 3 M15 9l2 3-2 3',
+  sofa: 'M6 10V7q0-2 2-2h8q2 0 2 2v3 M4 10h3v4h10v-4h3v8H4z M6 18v2m12-2v2',
+  armchair: 'M7 11V7q0-3 5-3t5 3v4 M5 10h3v4h8v-4h3v8H5z M7 18v2m10-2v2',
+  table: 'M3 7h18v6H3z M5 13v7m14-7v7',
+  coffee_table: 'M3 10q0-3 9-3t9 3q0 3-9 3t-9-3z M5 12v5m14-5v5',
+  chair: 'M7 3h10v9H7z M6 12h12v3H6z M8 15l-2 6m10-6 2 6',
+  bed: 'M3 5v15m0-4h18v4 M3 9h6v5H3m6-4h9q3 0 3 4v2',
+  wardrobe: 'M4 3h16v17H4z M12 3v17m-3-10v3m6-3v3 M6 20v1m12-1v1',
+  desk: 'M3 7h18v4H3z M5 11v9m14-9v9 M13 11v5h6m-4-3h2',
+  bookshelf: 'M4 3h16v18H4z M4 12h16 M7 6v4m3-5v5m3-4 2 4m-7 5v4m4-4v4m3-3 2 3',
+  counter: 'M3 6h18v3H3z M4 9v11h16V9 M12 9v11m-2-8v2m4-2v2',
+  fridge: 'M6 2h12v20H6z M6 10h12 M9 5v2m0 6v4',
+  stove: 'M4 3h16v18H4z M4 9h16 M7 14h10v4H7z M8 6h1m6 0h1',
+  kitchen_sink: 'M3 8h18v11H3z M6 11h7v5H6z M8 8V5q0-3 4-2m4 8h2m-2 3h2',
+  shower: 'M5 19V6a3 3 0 0 1 6 0v1 M8 10a3 3 0 0 1 6 0z M9 13l-1 2m4-2-1 2m4-2-1 2 M3 18v3h18v-3',
+  basin: 'M3 11h18q-1 7-9 7t-9-7z M10 11V6a2 2 0 0 1 4 0v1 M11 18v3h3',
+  wc: 'M5 3h6v8H5z M5 11h15q-1 6-7 6l2 4H8l1-5q-4-2-4-5z',
+  rug: 'M5 6h14v12H5z M3 7h2m-2 4h2m-2 5h2m14-9h2m-2 4h2m-2 5h2 M8 12l4-3 4 3-4 3z',
 }
-const itemIcons = { coffee_table: 'table', counter: 'desk', kitchen_sink: 'sink', basin: 'sink', wc: 'toilet' }
-const doorSymbols = {
-  hinged: 'M4 20V4m0 16h16M4 4c9 0 16 7 16 16',
-  sliding: 'M3 9h11v4H3z M10 13h11v4H10z M19 7h-5m3-2-3 2 3 2',
-  barn: 'M3 5h18 M5 8h11v12H5z M5 8l11 12',
-  bifold: 'M4 17h16 M4 17l5-8 6 8 5-8',
-  pocket: 'M3 10h8v6H3z M11 12h10 M11 14h10 M16 6l-3 2 3 2',
-  garage: 'M3 19V5h18v14 M3 9h18 M3 13h18 M3 17h18',
-  double: 'M3 18V7m18 11V7M3 7c5 0 9 5 9 11 0-6 4-11 9-11',
-  glazed_sliding: 'M3 5h11v13H3z M14 7h7v13H10 M5 15l7-7 M15 16l4-4',
-}
-const windowSymbols = {
-  fixed: 'M4 6h16v12H4z M12 6v12',
-  casement: 'M4 6h16v12H4z M4 6l16 6-16 6',
-  tilt: 'M4 6h16v12H4z M4 18l8-12 8 12',
-  tilt_turn: 'M4 6h16v12H4z M4 18l8-12 8 12 M4 6l16 6-16 6',
-  sliding: 'M3 6h11v7H3z M10 11h11v7H10z',
-}
-
-const tools = [
-  ['select', 'Select'], ['room', 'Room'], ['door', 'Door'],
-  ['window', 'Window'], ['opening', 'Opening'], ['item', 'Furniture'],
-]
 const sides = ['top', 'right', 'bottom', 'left']
-const kinds = { room: FLOORS, door: DOORS, window: WINDOWS, item: ITEMS }
 const orientationFields = {
   swing: ['Swing', [['in', 'Into room'], ['out', 'Out of room']]],
   hinge: ['Hinge side', [['left', 'Left'], ['right', 'Right']]],
@@ -66,44 +43,122 @@ export class Controls {
     this.shell.contentEditable = 'false'
     this.shell.innerHTML = `
       <div class="floor-header">
-        <h2>Floor plan</h2>
+        <div class="floor-authoring">
+          <h2 class="floor-plan-title">
+            <span class="floor-title-text"></span>
+            <input class="floor-title-input" aria-label="Plan title" placeholder="Floor plan" type="text" size="1" autocomplete="off" hidden>
+          </h2>
+          <div class="tool-group" role="group" aria-label="Drawing tools" hidden>
+            <button type="button" class="tool-button" data-tool="room" aria-pressed="false">${icon('room')}<span>Add room</span></button>
+            <select class="floor-furniture-select" name="furniture" aria-label="Add furniture">
+              <button type="button">${icon('item')}<span>Add furniture</span></button>
+              <option value="" class="furniture-placeholder">Add furniture</option>
+              ${ITEMS.map(kind => `<option value="${kind}">${icon(kind)}<span>${label(kind)}</span></option>`).join('')}
+            </select>
+          </div>
+        </div>
         <span class="floor-summary"></span>
       </div>
-      <div class="floor-editor" hidden>
-        <div class="tool-group" role="group" aria-label="Drawing tools">
-          ${tools.map(([tool, title]) => `<button type="button" class="tool-button" data-tool="${tool}" aria-pressed="false">${icon(tool)}<span>${title}</span></button>`).join('')}
-        </div>
+      <div class="floor-workspace">
         <div class="floor-palette" role="group" hidden></div>
+        <div class="floor-board" tabindex="0" role="group" aria-label="Floor plan canvas" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown">
+          <div class="floor-drawing" tabindex="-1"></div>
+          <p class="floor-empty-hint" hidden>Click “Add room” to get started.</p>
+          <button type="button" class="floor-delete-room" hidden>Delete room</button>
+          <dialog id="floor-inspector" class="floor-inspector" aria-labelledby="inspector-title">
+            <div class="inspector-header">
+              <h3 id="inspector-title">Precise editing</h3>
+              <button type="button" class="inspector-close" aria-label="Close precise editing">×</button>
+            </div>
+            <div class="inspector-body">
+              <div class="floor-fields"></div>
+              <div class="floor-selection"></div>
+            </div>
+          </dialog>
+        </div>
       </div>
-      <div class="floor-board"><div class="floor-drawing"></div></div>
       <div class="floor-message" role="status"></div>
-      <div class="floor-inspector" hidden>
-        <div class="floor-selection"></div>
-        <details class="floor-details">
-          <summary>Precise editing</summary>
-          <div class="floor-fields"></div>
-        </details>
-      </div>
     `
     root.append(this.shell)
     const find = selector => this.shell.querySelector(selector)
     this.container = find('.floor-board')
     this.drawing = find('.floor-drawing')
-    this.editor = find('.floor-editor')
+    this.deleteRoomButton = find('.floor-delete-room')
     this.toolbar = find('.tool-group')
+    this.furnitureSelect = find('.floor-furniture-select')
+    this.addRoom = find('button[data-tool="room"]')
+    this.emptyHint = find('.floor-empty-hint')
     this.palette = find('.floor-palette')
     this.summary = find('.floor-summary')
+    this.planTitle = find('.floor-plan-title')
     this.message = find('.floor-message')
     this.inspector = find('.floor-inspector')
     this.selection = find('.floor-selection')
-    this.details = find('.floor-details')
+    this.titleField = find('.floor-title-input')
+    this.titleText = find('.floor-title-text')
+    this.deleteRoomButton.addEventListener('click', () => this.deleteSelected())
+    this.shell.addEventListener('keydown', event => {
+      if (event.defaultPrevented || event.isComposing || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return
+      if ((event.target !== this.container && !this.drawing.contains(event.target)) || !['Backspace', 'Delete'].includes(event.key)) return
+      if (!this.deletableSelection()) return
+      event.preventDefault()
+      event.stopPropagation()
+      this.deleteSelected()
+    })
+    this.shell.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && !event.defaultPrevented && this.tool !== 'select' && !this.inspector.open && !this.titleEdit) {
+        event.preventDefault()
+        event.stopPropagation()
+        callbacks.tool('select')
+      }
+    })
+    this.heading = find('#inspector-title')
+    this.container.addEventListener('keydown', event => {
+      if (event.target !== this.container || event.key !== 'Enter' || !this.state?.editable) return
+      event.preventDefault()
+      event.stopPropagation()
+      this.openInspector(this.tool === 'select' ? this.state.selection : null)
+    })
+    find('.inspector-close').addEventListener('click', () => this.closeInspector(true))
+    this.shell.addEventListener('pointerdown', event => {
+      if (this.inspector.open && !this.inspector.contains(event.target)) this.closeInspector()
+    }, true)
+    this.inspector.addEventListener('keydown', event => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        this.closeInspector(true)
+      }
+    })
     this.fields = find('.floor-fields')
+    this.titleField.addEventListener('focus', () => { this.titleEdit = true })
+    this.titleField.addEventListener('input', () => { this.titleEdit = true })
+    for (const type of ['keydown', 'beforeinput', 'input']) this.titleField.addEventListener(type, keepWidgetInputLocal)
+    this.titleField.addEventListener('keydown', event => {
+      if (event.isComposing || event.keyCode === 229) return
+      if (event.key === 'Enter' || event.key === 'Escape') {
+        event.preventDefault()
+        this.finishPlanTitle(event.key === 'Enter')
+        this.container.focus({preventScroll:true})
+      }
+    })
+    this.titleField.addEventListener('blur', () => this.finishPlanTitle(true))
+    for (const type of ['keydown', 'beforeinput', 'input']) this.furnitureSelect.addEventListener(type, keepWidgetInputLocal)
+    this.furnitureSelect.addEventListener('change', () => {
+      const kind = this.furnitureSelect.value
+      if (!kind) {
+        if (this.tool === 'item') callbacks.tool('select')
+        return
+      }
+      callbacks.tool('item', kind)
+      this.container.focus({preventScroll: true})
+    })
 
     this.toolbar.addEventListener('click', event => {
       const button = event.target.closest('button[data-tool]')
       if (button) {
         const tool = button.dataset.tool
-        callbacks.tool(tool, tool === this.tool ? this.kind : kinds[tool]?.[0])
+        if (button.getAttribute('aria-pressed') === 'true') callbacks.tool('select')
+        else callbacks.tool(tool, FLOORS[0])
       }
     })
     this.palette.addEventListener('click', event => {
@@ -111,58 +166,105 @@ export class Controls {
       if (button) callbacks.tool(this.tool, button.dataset.kind)
     })
     for (const type of ['keydown', 'beforeinput', 'input']) {
-      this.inspector.addEventListener(type, event => event.stopPropagation())
+      this.inspector.addEventListener(type, keepWidgetInputLocal)
     }
+  }
+
+  openInspector(id = null, anchor = null) {
+    if (!this.state?.editable || !this.state?.plan) return
+    this.contextId = id
+    this.update(this.state)
+    const panel = this.inspector
+    if (!panel.open) panel.show()
+    this.inspectorAnchor = anchor
+    this.positionInspector()
+    this.panelObserver ??= new ResizeObserver(() => this.positionInspector())
+    this.panelObserver.observe(this.container)
+    this.panelObserver.observe(panel)
+    const field = this.fields.querySelector('input,select')
+    field?.focus({preventScroll: true})
+    if (field?.name === 'label') field.select()
+  }
+
+  positionInspector() {
+    const panel = this.inspector
+    if (!panel.open) return
+    const board = this.container.getBoundingClientRect()
+    const anchor = this.inspectorAnchor?.isConnected ? this.inspectorAnchor : this.contextId && (
+      this.drawing.querySelector(`[data-room-name="${CSS.escape(this.contextId)}"]`) ??
+      this.drawing.querySelector(`[data-arch-id="${CSS.escape(this.contextId)}"]`))
+    const bounds = anchor ? anchor.getBoundingClientRect() : null
+    const gap = 6, w = panel.offsetWidth, h = panel.offsetHeight
+    const x = bounds && bounds.right - board.left + gap + w <= board.width
+      ? bounds.right - board.left + gap : bounds ? bounds.left - board.left - gap - w : board.width - w - gap
+    const y = bounds ? (bounds.top + bounds.bottom - h) / 2 - board.top : gap
+    panel.style.left = Math.max(gap, Math.min(board.width - w - gap, x)) + 'px'
+    panel.style.top = Math.max(gap, Math.min(board.height - h - gap, y)) + 'px'
+  }
+
+  closeInspector(returnFocus = false) {
+    if (!this.inspector.open) return
+    const anchor = [...this.drawing.querySelectorAll('[data-room-name]')].find(node => node.dataset.roomName === this.contextId)
+    this.panelObserver?.disconnect()
+    this.inspectorAnchor = null
+    this.inspector.close()
+    this.contextId = null
+    if (returnFocus) (anchor ?? this.container).focus({preventScroll: true})
   }
 
   notify(text) {
     this.message.textContent = text || ''
   }
 
-  update({ plan, editable, tool, kind, selection, problem, viewOnly }) {
+  update(state) {
+    this.state = state
+    const {plan, editable, tool, kind, selection, problem, viewOnly} = state
     const canEdit = Boolean(plan && editable && !viewOnly)
-    this.editor.hidden = !canEdit
-    this.inspector.hidden = !canEdit
+    this.toolbar.hidden = !canEdit || (!state.allowAddRoom && !state.allowAddFurniture)
+    this.addRoom.hidden = !state.allowAddRoom
+    this.furnitureSelect.hidden = !state.allowAddFurniture
+    this.emptyHint.hidden = !(canEdit && state.allowAddRoom && tool === 'select' && !plan.rooms.length && !plan.items.length)
+    this.container.setAttribute('aria-keyshortcuts', (canEdit ? 'Enter ' : '') + 'ArrowLeft ArrowRight ArrowUp ArrowDown')
+    this.renderPlanTitle(plan, canEdit)
     this.tool = tool
     this.kind = kind
 
     const rooms = plan?.rooms ?? []
     const area = rooms.reduce((sum, room) => sum + room.w * room.h / 1e6, 0)
-    this.summary.textContent = plan ? `${rooms.length} ${rooms.length === 1 ? 'room' : 'rooms'} · ${number.format(area)} m² total room area` : ''
+    this.summary.textContent = plan ? `${rooms.length} ${rooms.length === 1 ? 'room' : 'rooms'} · ${number.format(area)} m²` : ''
     if (problem || this.problem) this.notify(problem)
     this.problem = problem
     if (!canEdit) {
-      this.details.open = false
+      this.furnitureSelect.value = ''
+      this.furnitureSelect.removeAttribute('data-active')
+      this.deleteRoomButton.hidden = true
+      this.closeInspector()
+      this.palette.hidden = true
       return
     }
 
     for (const button of this.toolbar.children) {
+      if (button.localName !== 'button') continue
       button.setAttribute('aria-pressed', String(button.dataset.tool === tool))
-      button.disabled = ['door', 'window', 'opening'].includes(button.dataset.tool) && !rooms.length
     }
+    this.furnitureSelect.toggleAttribute('data-active', tool === 'item')
+    if (tool !== 'item' && this.furnitureSelect.value) this.furnitureSelect.value = ''
 
-    const choices = kinds[tool] ?? []
-    const currentKind = choices.includes(kind) ? kind : choices[0]
+    const choices = tool === 'room' ? FLOORS : []
+    const currentKind = tool === 'item' ? kind : choices.includes(kind) ? kind : choices[0]
     this.palette.hidden = choices.length === 0
     if (this.paletteTool !== tool) {
       this.paletteTool = tool
-      this.palette.setAttribute('aria-label', { room: 'Floor finish', item: 'Furniture', door: 'Door style', window: 'Window style' }[tool] ?? 'Styles')
+      this.palette.setAttribute('aria-label', 'Floor finish')
       this.palette.replaceChildren(...choices.map(choice => {
         const button = this.root.ownerDocument.createElement('button')
         button.type = 'button'
         button.dataset.kind = choice
-        if (tool === 'room') {
-          const swatch = this.root.ownerDocument.createElement('span')
-          swatch.className = 'floor-swatch'
-          swatch.dataset.floor = choice
-          swatch.setAttribute('aria-hidden', 'true')
-          button.append(swatch)
-        } else {
-          const symbol = tool === 'door' ? doorSymbols[choice] : windowSymbols[choice]
-          button.innerHTML = tool === 'item'
-            ? icon(itemIcons[choice] ?? choice)
-            : icon(tool, symbol)
-        }
+        const swatch = this.root.ownerDocument.createElement('span')
+        swatch.className = 'floor-swatch'
+        swatch.dataset.floor = choice
+        swatch.setAttribute('aria-hidden', 'true')
+        button.append(swatch)
         button.append(label(choice))
         return button
       }))
@@ -175,20 +277,45 @@ export class Controls {
     const room = rooms.find(entry => entry.id === id)
     const item = plan.items.find(entry => entry.id === id)
     const opening = plan.openings.find(entry => entry.id === id)
+    this.deleteRoomButton.hidden = !canEdit || !room
+    if (this.contextId && this.contextId !== id) this.closeInspector()
+    this.heading.textContent = this.contextId ? (room?.label ?? label(item?.kind ?? opening?.type ?? 'Opening')) : 'Precise editing'
     this.updateSelection(room, item, opening)
-    const key = JSON.stringify([tool, currentKind, room, item, opening, rooms.map(({id, label}) => [id, label]), tool === 'select' && plan])
+    const key = JSON.stringify([this.contextId, tool, currentKind, room, item, opening, rooms.map(({id, label}) => [id, label]), tool === 'select' && plan])
     if (this.fieldsKey !== key) {
       this.fieldsKey = key
       const active = this.root.activeElement
       const form = active?.closest('form')
       const activeFormIndex = [...this.fields.children].indexOf(form)
-      this.buildFields(plan, tool, currentKind, room, item, opening)
+      this.buildFields(plan, this.contextId ? 'select' : tool, currentKind, room, item, opening)
       const nextForm = this.fields.children[activeFormIndex]
       if (nextForm && form?.querySelector('legend').textContent === nextForm.querySelector('legend').textContent) {
         const nextControl = active.name ? nextForm.elements.namedItem(active.name) : nextForm.querySelector('button')
         nextControl?.focus({ preventScroll: true })
       }
     }
+  }
+
+  renderPlanTitle(plan, canEdit) {
+    const saved = plan?.title ?? (this.state.viewOnly ? this.drawing.querySelector('svg > title')?.textContent : '') ?? ''
+    if (!canEdit || this.savedTitle !== saved) this.titleEdit = false
+    this.savedTitle = saved
+    this.titleField.hidden = !canEdit
+    if (!this.titleEdit && this.titleField.value !== saved) this.titleField.value = saved
+    const text = saved || this.titleField.placeholder
+    if (this.titleText.textContent !== text) this.titleText.textContent = text
+    this.planTitle.toggleAttribute('data-editable', canEdit)
+    this.planTitle.toggleAttribute('data-placeholder', !saved)
+    if (canEdit) this.titleText.setAttribute('aria-hidden', 'true')
+    else this.titleText.removeAttribute('aria-hidden')
+  }
+
+  finishPlanTitle(save) {
+    if (!this.titleEdit) return
+    this.titleEdit = false
+    const title = this.titleField.value.trim()
+    if (save && this.state.editable && title !== this.savedTitle) this.commit({action:'title',title})
+    this.titleField.value = this.savedTitle
   }
 
   updateSelection(room, item, opening) {
@@ -203,9 +330,8 @@ export class Controls {
     const text = this.root.ownerDocument.createElement('span')
     text.textContent = `${title} · ${metrics}`
     this.selection.append(text)
-    if (room) this.selection.append(this.action('Rename', () => this.callbacks.rename(room.id)))
     if (item) this.selection.append(this.action('Rotate', () => this.commit({ action: 'rotate', id: item.id })))
-    this.selection.append(this.action('Delete', () => this.commit({ action: 'delete', id: entry.id })))
+    if (!room) this.selection.append(this.action('Delete', () => this.commit({ action: 'delete', id: entry.id })))
   }
 
   action(title, run) {
@@ -217,7 +343,20 @@ export class Controls {
   }
 
   commit(command) {
-    if (this.callbacks.commit(command)) this.notify('')
+    this.notify('')
+    this.callbacks.commit(command)
+  }
+
+  deletableSelection() {
+    const {plan, editable, viewOnly, selection} = this.state ?? {}
+    if (!plan || !editable || viewOnly) return null
+    const id = typeof selection === 'object' ? selection?.id : selection
+    return plan.rooms.find(room => room.id === id) ?? plan.items.find(item => item.id === id)
+  }
+
+  deleteSelected() {
+    const selection = this.deletableSelection()
+    if (selection) this.commit({action: 'delete', id: selection.id})
   }
 
   form(title, fields, submit, run) {
@@ -242,6 +381,18 @@ export class Controls {
       input.required = name !== 'id' && !optional
       if (options) {
         for (const option of options) {
+          if (!Array.isArray(option) && option.options) {
+            const group = document.createElement('optgroup')
+            group.label = option.label
+            for (const [value, text] of option.options) {
+              const node = document.createElement('option')
+              node.value = value
+              node.textContent = text
+              group.append(node)
+            }
+            input.append(group)
+            continue
+          }
           const [value, text] = Array.isArray(option) ? option : [option, label(option)]
           const node = document.createElement('option')
           node.value = value
@@ -295,14 +446,7 @@ export class Controls {
     } else if (tool === 'item') {
       command('Place furniture', position(0, 0), 'Add furniture',
         ({x, y}) => ({action: 'item', kind, x: millimetres(x), y: millimetres(y)}))
-    } else if (tool !== 'select') {
-      if (roomOptions.length) {
-        command(`Place ${tool}`, [
-          ['room', 'Room', room?.id ?? roomOptions[0][0], roomOptions],
-          ['side', 'Wall', sides[0], sides], ['offset', 'Center along wall (m)', 0.5],
-        ], `Add ${tool}`, ({room, side, offset}) => ({action: 'opening', type: tool, kind: kind ?? tool, room, side, offset: millimetres(offset)}))
-      }
-    } else {
+    } else if (!this.contextId) {
       const options = [['', 'No selection'], ...roomOptions,
         ...plan.items.map(({id, kind}) => [id, label(kind)]),
         ...plan.openings.map(({id, type, room}) => [id, `${label(type)} · ${plan.rooms.find(entry => entry.id === room)?.label || 'Room'}`]),
@@ -314,44 +458,63 @@ export class Controls {
     if (tool !== 'select') return
     if (room) {
       command('Room name', [['label', 'Name', room.label]], 'Rename', ({label}) => ({action: 'rename', id: room.id, label}))
+      command('Room position', position(room.x,room.y), 'Move room',
+        ({x,y}) => ({action:'moveRoom', id:room.id, x:millimetres(x), y:millimetres(y)}))
       command('Floor finish', [['floor', 'Finish', room.floor, FLOORS]], 'Apply finish', ({floor}) => ({action: 'floor', id: room.id, floor}))
-      command('Resize room', [
+      command('Walls', [
         ['side', 'Wall', 'right', sides],
         ['value', 'Wall coordinate (m)', metres(room.x + room.w)],
-      ], 'Resize', ({side, value}) => ({action: 'resize', id: room.id, side, value: millimetres(value)}))
+      ], 'Move wall', ({side, value}) => ({action: 'resize', id: room.id, side, value: millimetres(value)}))
       const form = this.fields.lastElementChild
       form.elements.side.addEventListener('change', () => {
         const coordinates = { top: room.y, right: room.x + room.w, bottom: room.y + room.h, left: room.x }
         form.elements.value.value = metres(coordinates[form.elements.side.value])
       })
     }
+    if (!this.contextId && !item && !opening && roomOptions.length) {
+      command('Place opening', [
+        ['room', 'Room', room?.id ?? roomOptions[0][0], roomOptions],
+        ['side', 'Wall', sides[0], sides], ['offset', 'Center along wall (m)', 0.5],
+      ], 'Add opening', ({room, side, offset}) => ({action:'opening', type:'opening', kind:'opening', room, side, offset:millimetres(offset)}))
+    }
     if (item) {
       command('Move furniture', position(item.x, item.y), 'Move',
         ({x, y}) => ({action: 'move', id: item.id, x: millimetres(x), y: millimetres(y)}))
     }
     if (opening) {
-      const variants = kinds[opening.type]
-      const optionNames = [...new Set((variants ?? [opening.kind]).flatMap(kind => openingOptions(opening.type, kind)))]
-      const form = command(`Edit ${opening.type}`, [
-        ...(variants ? [['kind', 'Style', opening.kind, variants]] : []),
+      const optionNames = ['hinge', 'swing', 'slide']
+      const openingChoice = (type, kind) => `${type}:${kind}`
+      const choices = [
+        { label: 'Plain opening', options: [[openingChoice('opening', 'opening'), 'Plain opening']] },
+        { label: 'Doors', options: DOORS.map(kind => [openingChoice('door', kind), `${label(kind)} door`]) },
+        { label: 'Windows', options: WINDOWS.map(kind => [openingChoice('window', kind), `${label(kind)} window`]) },
+      ]
+      const selectedChoice = openingChoice(opening.type, opening.kind)
+      const form = command('Edit opening', [
+        ['choice', 'Fitting', selectedChoice, choices],
         ['width', 'Width (m)', metres(opening.width)],
         ['offset', 'Center along wall (m)', metres(opening.offset)],
         ...optionNames.map(name => {
           const [title, options] = orientationFields[name]
           return [name, title, opening[name] ?? '', [['', 'Automatic'], ...options], true]
         }),
-      ], 'Apply', ({ kind = opening.kind, width, offset, ...orientation }) => ({
-        action: 'changeOpening', id: opening.id, kind,
-        width: millimetres(width), offset: millimetres(offset),
-        ...Object.fromEntries(Object.entries(orientation).map(([name, value]) => [name, value || null])),
-      }))
-      const style = form.elements.namedItem('kind')
+      ], 'Apply', ({ choice, width, offset, ...orientation }) => {
+        const [type, kind] = choice.split(':')
+        return ({
+          action: 'changeOpening', id: opening.id, type, kind,
+          width: millimetres(width), offset: millimetres(offset),
+          ...Object.fromEntries(Object.entries(orientation).map(([name, value]) => [name, value || null])),
+        })
+      })
+      const style = form.elements.namedItem('choice')
       const updateOptions = () => {
-        const applicable = openingOptions(opening.type, style?.value ?? opening.kind)
+        const [type, kind] = (style?.value ?? selectedChoice).split(':')
+        const applicable = openingOptions(type, kind)
         for (const name of optionNames) {
           const control = form.elements.namedItem(name)
           control.disabled = !applicable.includes(name)
           control.closest('.floor-field').hidden = control.disabled
+          if (control.disabled) control.value = ''
         }
       }
       style?.addEventListener('change', updateOptions)

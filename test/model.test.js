@@ -2,13 +2,13 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { compile, lint } from "@chanmeng666/archlang";
 import {
-  applyEdit, decodePlan, defaultPlan, DOORS, encodePlan, FLOORS, ITEMS, openingOptions, WINDOWS,
+  applyEdit, decodePlan, studioPlan, DOORS, encodePlan, FLOORS, ITEMS, openingOptions, WINDOWS,
 } from "../src/model.js";
 
 const empty = { rooms: [], openings: [], items: [] };
 
 test("the furnished starter round-trips through ArchLang statements", () => {
-  const plan = defaultPlan();
+  const plan = studioPlan();
   const source = encodePlan(plan);
   assert.deepEqual(decodePlan(source), plan);
   assert.match(source, /wall id=wall_\d+ partition thickness 100 \{ \(4800,0\) \(4800,3100\) \}/);
@@ -23,9 +23,33 @@ test("the furnished starter round-trips through ArchLang statements", () => {
   assert.match(source, /window id=gap_4 casement on wall_\d+ at 1950 width 2100/);
 });
 
+test("plan titles round-trip, compile, and survive geometry edits", () => {
+  const plan = applyEdit(studioPlan(), { action: "title", title: 'West "Studio" \\ {α}\n</ScRiPt> <!-- <SCRIPT #' });
+  const source = encodePlan(plan);
+  const header = source.split("\n", 1)[0];
+  assert.ok(header.includes('<\\/ScRiPt> <\\!-- <\\SCRIPT'));
+  assert.deepEqual(decodePlan(source), plan);
+  assert.deepEqual(compile(source).errors, []);
+  const edited = applyEdit(plan, { action: "move", id: "item_1", x: 900, y: 1200 });
+  assert.equal(edited.title, plan.title);
+  assert.deepEqual(decodePlan(encodePlan(edited)), edited);
+  assert.deepEqual(compile(encodePlan(edited)).errors, []);
+});
+
+test("legacy plan headers remain title-less and unsupported headers are rejected", () => {
+  const source = encodePlan(studioPlan());
+  assert.match(source, /^plan "Floor Plan" \{/);
+  assert.deepEqual(decodePlan(source), studioPlan());
+  const named = applyEdit(studioPlan(), {action: "title", title: "Floor Plan"});
+  assert.deepEqual(decodePlan(encodePlan(named)), named);
+  assert.deepEqual(compile(encodePlan(named)).errors, []);
+  assert.equal(encodePlan(applyEdit(named, {action: "title", title: ""})), source);
+  assert.equal(decodePlan(source.replace('plan "Floor Plan" {', 'plan "Other" {').replace('  units mm', '  units mm\n  north up')), null);
+});
+
 test("room names can contain literal braces, quotes, backslashes, and HTML delimiters", () => {
   const label = 'West "Studio" \\ {α}\n</ScRiPt> <!-- <SCRIPT #';
-  const plan = applyEdit(defaultPlan(), { action: "rename", id: "room_1", label });
+  const plan = applyEdit(studioPlan(), { action: "rename", id: "room_1", label });
   const source = encodePlan(plan);
   assert.equal(decodePlan(source).rooms[0].label, label);
   assert.doesNotMatch(source, /<(?:\/?script|!--)/i);
@@ -35,7 +59,7 @@ test("room names can contain literal braces, quotes, backslashes, and HTML delim
 });
 
 test("decode refuses additional statements or changed wall geometry", () => {
-  const source = encodePlan(defaultPlan());
+  const source = encodePlan(studioPlan());
   assert.equal(decodePlan(source.replace("  units mm", "  units mm\n  north up")), null);
   assert.equal(decodePlan(source.replace("thickness 160", "thickness 180")), null);
   assert.equal(decodePlan(source.replace("  units mm", "  # Handwritten note\n  units mm")), null);
@@ -43,7 +67,7 @@ test("decode refuses additional statements or changed wall geometry", () => {
 });
 
 test("dragging a partly shared wall resizes each connected room", () => {
-  const plan = defaultPlan();
+  const plan = studioPlan();
   const next = applyEdit(plan, { action: "resize", id: "room_2", side: "left", value: 4600 });
   assert.equal(next.rooms[0].w, 4600);
   assert.deepEqual(next.rooms.slice(1).map(({ x, w }) => [x, w]), [[4600, 3400], [4600, 3400]]);
@@ -53,12 +77,21 @@ test("dragging a partly shared wall resizes each connected room", () => {
     /opening must fit/);
 });
 
-test("room creation rejects overlaps and accepts negative coordinates", () => {
+test("room creation accepts negative coordinates and splits covered floor", () => {
   const plan = applyEdit(empty, { action: "room", x: -1100, y: -600, w: 1900, h: 1000, floor: "stone" });
   assert.deepEqual(decodePlan(encodePlan(plan)), plan);
-  assert.throws(() => applyEdit(plan, { action: "room", x: 700, y: -600, w: 1000, h: 1000 }), /cannot overlap/);
-  const extended = applyEdit(plan, { action: "room", x: 800, y: -600, w: 1000, h: 1000 });
-  assert.equal(extended.rooms.length, 2);
+  const placed = applyEdit(plan, { action: "room", x: 700, y: -600, w: 1000, h: 1000, floor: "tile" });
+  assert.equal(placed.rooms.length, 2);
+  assert.deepEqual(placed.rooms.find(({ id }) => id === "room_1"), {
+    id: "room_1", x: -1100, y: -600, w: 1800, h: 1000, label: "Room 1", floor: "stone",
+  });
+  assert.deepEqual(placed.rooms.find(({ id }) => id === "room_2"), {
+    id: "room_2", x: 700, y: -600, w: 1000, h: 1000, label: "Room 2", floor: "tile",
+  });
+  assert.equal(placed.rooms.reduce((area, room) => area + room.w * room.h, 0), 2_800_000);
+  const extended = applyEdit(placed, { action: "room", x: 1700, y: -600, w: 1000, h: 1000 });
+  assert.equal(extended.rooms.length, 3, "a new room may share a boundary without splitting its neighbour");
+  assert.deepEqual(decodePlan(encodePlan(extended)), extended);
 });
 
 test("opening placement fits short walls, keeps ends clear, and avoids existing openings", () => {
@@ -99,7 +132,7 @@ test("every supported finish, opening, and furnishing is represented by ArchLang
 });
 
 test("opening edits move the center and preserve or reset only compatible options", () => {
-  const plan = defaultPlan();
+  const plan = studioPlan();
   const id = "gap_2";
   const edited = applyEdit(plan, { action: "changeOpening", id, offset: 2100, hinge: "right", swing: "out" });
   assert.equal(edited.openings[1].offset, 2100);
@@ -116,6 +149,38 @@ test("opening edits move the center and preserve or reset only compatible option
   assert.equal(sliding.openings[1].hinge, undefined);
   assert.equal(sliding.openings[1].swing, undefined);
   assert.match(encodePlan(sliding), /door id=gap_2 sliding .* slide left # room_2.left/);
+});
+
+test("opening types can change while preserving placement and round-trip through ArchLang", () => {
+  const original = studioPlan();
+  const door = original.openings.find(opening => opening.id === "gap_1");
+  const asWindow = applyEdit(original, { action: "changeOpening", id: door.id, type: "window" });
+  const window = asWindow.openings.find(opening => opening.id === door.id);
+  assert.deepEqual(
+    [window.id, window.room, window.side, window.offset, window.width],
+    [door.id, door.room, door.side, door.offset, door.width],
+  );
+  assert.equal(window.kind, "fixed");
+  assert.equal(window.swing, undefined);
+  assert.equal(window.hinge, undefined);
+  assert.deepEqual(decodePlan(encodePlan(asWindow)), asWindow);
+  assert.deepEqual(compile(encodePlan(asWindow)).errors, []);
+
+  const backToDoor = applyEdit(asWindow, { action: "changeOpening", id: door.id, type: "door", kind: "sliding", slide: "right" });
+  const restoredDoor = backToDoor.openings.find(opening => opening.id === door.id);
+  assert.deepEqual(
+    [restoredDoor.id, restoredDoor.room, restoredDoor.side, restoredDoor.offset, restoredDoor.width],
+    [door.id, door.room, door.side, door.offset, door.width],
+  );
+  assert.equal(restoredDoor.hinge, undefined);
+  assert.equal(restoredDoor.swing, undefined);
+  assert.deepEqual(decodePlan(encodePlan(backToDoor)), backToDoor);
+  assert.deepEqual(compile(encodePlan(backToDoor)).errors, []);
+
+  const plainOpening = applyEdit(original, { action: "changeOpening", id: door.id, type: "opening" });
+  assert.equal(plainOpening.openings.find(opening => opening.id === door.id).kind, "opening");
+  assert.deepEqual(compile(encodePlan(plainOpening)).errors, []);
+  assert.throws(() => applyEdit(original, { action: "changeOpening", id: door.id, type: "window", offset: 100 }), /opening must fit/);
 });
 
 test("ArchLang compiles each combination of supported opening options", () => {
@@ -154,4 +219,13 @@ test("ArchLang compiles each combination of supported opening options", () => {
       assert.deepEqual(decodePlan(source), updated);
     }
   }
+});
+
+test('deleting a room preserves the plan title and unrelated rooms and openings', () => {
+  const plan = applyEdit(studioPlan(), {action:'title', title:'West wing'});
+  const next = applyEdit(plan, {action:'delete', id:'room_2'});
+  assert.equal(next.title,'West wing');
+  assert.deepEqual(next.rooms,plan.rooms.filter(room => room.id !== 'room_2'));
+  assert.deepEqual(next.openings,plan.openings.filter(opening => opening.room !== 'room_2'));
+  assert.deepEqual(decodePlan(encodePlan(next)),next);
 });

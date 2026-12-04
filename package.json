@@ -7,10 +7,12 @@
   "keywords": [
     "webwriter-widget",
     "widget-editable",
+    "widget-configurable",
     "widget-allows-pointer-input",
     "widget-allows-keyboard-input",
     "widget-allows-touch-input",
     "widget-responsive",
+    "widget-printable",
     "widget-lang-en",
     "floor-plan",
     "architecture"
@@ -33,6 +35,9 @@
     },
     "./snippets/empty.html": "./snippets/empty.html",
     "./snippets/studio.html": "./snippets/studio.html",
+    "./snippets/apartment.html": "./snippets/apartment.html",
+    "./snippets/office.html": "./snippets/office.html",
+    "./snippets/classroom.html": "./snippets/classroom.html",
     "./icon": "./assets/icon.svg",
     "./custom-elements.json": "./custom-elements.json"
   },
@@ -41,7 +46,10 @@
       "label": "Floor Plan"
     },
     "./widgets/webwriter-floor-plan": {
-      "label": "Floor Plan"
+      "label": "Floor Plan",
+      "propagateEvents": [
+        "keydown"
+      ]
     },
     "./snippets/empty": {
       "label": "Blank floor plan",
@@ -49,6 +57,18 @@
     },
     "./snippets/studio": {
       "label": "Furnished studio",
+      "iconWidget": "webwriter-floor-plan"
+    },
+    "./snippets/apartment": {
+      "label": "Apartment",
+      "iconWidget": "webwriter-floor-plan"
+    },
+    "./snippets/office": {
+      "label": "Office",
+      "iconWidget": "webwriter-floor-plan"
+    },
+    "./snippets/classroom": {
+      "label": "Classroom",
       "iconWidget": "webwriter-floor-plan"
     }
   },
@@ -58,11 +78,12 @@
     "prepublishOnly": "npm run build",
     "preview": "node scripts/preview.mjs",
     "test": "node --test test/*.test.js",
-    "test:browser": "node --test test/browser.mjs",
+    "test:browser": "node --test --test-concurrency=1 test/browser.mjs test/*.browser.mjs",
     "test:webwriter": "node test/webwriter.mjs"
   },
   "devDependencies": {
     "@chanmeng666/archlang": "1.70.0",
+    "@chanmeng666/archlang-3d": "0.11.0",
     "esbuild": "0.28.2",
     "playwright-core": "1.65.2"
   },

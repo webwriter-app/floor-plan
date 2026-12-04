@@ -1,19 +1,29 @@
 # @webwriter/floor-plan
 
-Draw and furnish a measured floor plan in WebWriter. Choose **Furnished studio** to explore the tools or **Blank floor plan** to start with an empty sheet.
+Draw and furnish a measured floor plan in WebWriter. A new widget opens on an empty canvas. Click **Add room** and drag to draw the first room, or insert an **Apartment**, **Office**, **Classroom** or **Furnished studio** snippet to start from an editable example.
 
 ![The furnished studio in WebWriter editing mode](docs/editor.png)
 
 ## Draw a plan
 
-- Choose **Room**, pick a floor finish, and drag between two corners. The room preview shows its dimensions. The two corners can be drawn in any order.
-- In **Select**, drag a wall to resize its room. A shared wall resizes the touching rooms together. Double-click a room label to rename it. Enter or **Save** commits the name. Escape cancels an unfinished gesture or label.
-- Choose **Door**, **Window**, or **Opening**, then click a wall. The widget finds its wall segment and fits the requested opening into the available space. Select a placed opening to change its width, position, style, or applicable hinge, swing and slide settings under **Precise editing**.
-- Choose **Furniture**, pick a piece, and click to place it. Use **Select** to drag it, turn it through 90 degrees, or remove it.
-- **Precise editing** provides keyboard and single-click alternatives for drawing, selecting objects and moving a wall to an exact coordinate. The fields use metres. Pointer gestures snap to a 100 mm grid.
-- Drag the background or an unoccupied part of a room to pan. A click still selects or places an object. **Room** reserves dragging for drawing a rectangle. Choose **Pan** to drag even over furniture and walls, or to pan with the arrow keys. **Fit** restores the original view. Reading mode also supports dragging and zooming. These view changes leave the saved plan untouched.
+- Type a name in the heading. An unnamed plan shows the grey *Floor plan* placeholder. Enter or leaving the field saves the name. Escape cancels. WebWriter undo and redo work from the drawing and its editing fields.
+- Hover, focus or select the widget to reveal the two authoring actions. **Add room** turns the cursor into a crosshair. Pick a floor finish if desired, then drag between opposite corners to draw one room. **Add furniture** opens a two-column picker of labelled furniture icons in browsers with customizable selects. Other browsers show their native list. Choose a piece and click to place its blue preview at the cursor. Each action returns to selecting and panning after one addition. Escape cancels a pending placement.
+- Click a room name to edit its name, floor finish or the coordinate of any of its four walls. You can also click the room floor to select it and drag a circular wall handle. Moving a shared wall resizes both rooms. **Delete room** or Backspace removes the selected room and its attached openings.
+- Click a room floor to select it, then drag that room to move it. Dragging an unselected room pans the drawing and keeps the current selection. You can also enter coordinates under **Room position**. Furniture whose centre lies inside moves with the room. Drawing a new room and moving a selected room use the same placement rules. When walls meet, they become a shared partition. Placing a room across another room cuts the covered floor out of it. The largest remaining rectangle keeps the original name and other pieces get numbered names and the same finish. If an opening loses its wall, it is removed with that wall. Undo restores the whole move.
+- Click a wall away from its handles to preview a plain opening. Click that preview again to cut the opening, click another location to move the preview, or press Escape to cancel. Choose a door or window from **Fitting** if needed. You can change or remove the fitting later without losing the opening’s width and location.
+- Click a furniture piece to edit it or drag it to move it. Backspace deletes the selected piece when the drawing has focus. Focus the canvas and press Enter to access exact placement and selection with the keyboard. The fields use metres. Room corners and wall changes snap to 100 mm. New furniture is centred on the pointer to the nearest millimetre.
+- Drag empty space to pan and scroll the wheel to zoom around the pointer. In the WebWriter editor, click the drawing first to give it wheel input. By default, each background grid square measures 1 m × 1 m at every zoom level. Opening a palette crops the canvas while preserving the scale. The view bar groups the north arrow, scale, zoom buttons and **Fit**. Use the arrow keys to pan when the canvas has focus.
+- Switch to **3D** in the top-right corner to orbit or zoom the finished plan. This opens [ArchLang’s original 3D viewer](https://github.com/ChanMeng666/archlang/tree/9db7410/packages/archlang-3d) on demand. Switch back to **2D** to edit at the same position and zoom. The fullscreen control next to the switch expands either view.
+- Printing fits the full current 2D sheet to the page, including its title, north arrow and scale. The editing controls, grid and paper background are omitted. Printing from 3D uses the same measured plan.
+- The bottom-left status button shows a checkmark for a clear plan. A warning triangle and count indicate issues. Open it to see the individual findings.
 
-ArchLang calculates dimensions from the drawing and renders the room areas, wall openings, fixtures, and scale bar. The header totals the room rectangles, measured to their wall centrelines. The outer dimension lines include the exterior walls' thickness.
+ArchLang calculates dimensions from the drawing. The header totals the room rectangles, measured to their wall centrelines. The outer dimension lines include exterior wall thickness. Changing the view or previewing an opening leaves the saved plan untouched.
+
+## Widget options
+
+Select the widget and open WebWriter’s **Widget** drawer. Under **Editing**, you can turn **Allow adding rooms** and **Allow adding furniture** on or off independently. Existing rooms and furniture remain editable. Under **View**, choose whether to offer the **3D view**, show **issues**, and show the **grid**. **Grid square size** sets the side length in metres. For example, 0.25 gives each square a side of 25 cm. The legend follows this value. Changing it preserves the camera, plan geometry and editing snap distance.
+
+All five switches are on by default. WebWriter saves these choices with each widget and includes changes in document undo and redo. Printed plans always omit the grid.
 
 ## Run locally
 
@@ -29,7 +39,7 @@ Open [the loopback preview](http://127.0.0.1:4178). In WebWriter choose **Develo
 
 ## Authored content
 
-The custom element is `webwriter-floor-plan`. One direct, inert `script[type="text/x-archlang"]` contains the plan. There is no source editor. The plain element displays a furnished starter and creates its data block on the first edit. Both supplied snippets contain explicit plan data.
+The custom element is `webwriter-floor-plan`. One direct, inert `script[type="text/x-archlang"]` contains the plan. There is no source editor. The plain element displays an empty sheet and creates its data block on the first plan edit. Each snippet contains explicit plan data. A saved drawing keeps its existing content when the package is updated.
 
 The widget edits rectangular rooms on one storey. A valid self-contained ArchLang drawing outside the visual editor's supported syntax opens for viewing. If a plan cannot be compiled, the widget preserves the original block and reports the problem. An externally replaced block cancels any in-progress drag or label edit. The inspector, palette, preview geometry and viewport live in the shadow DOM.
 
@@ -43,4 +53,4 @@ npm run test:browser
 
 The browser tests use locally installed Google Chrome. Set `CHROME` to an alternate Chromium executable. To verify the package inside a built WebWriter editor, set `WEBWRITER_DIST` to its distribution directory and run `npm run test:webwriter`. That check uses an isolated browser context and serves the existing editor files read-only over loopback.
 
-See the [ArchLang review and implementation plan](docs/design.md) for the upstream feature inventory, editing scope, storage contract, and verification criteria. The [ArchLang MIT notice](licenses/ArchLang.txt) accompanies the bundled renderer.
+See the [ArchLang review and implementation plan](docs/design.md) for the upstream feature inventory, editing scope, storage contract, and verification criteria. The bundled renderers include the [ArchLang license](licenses/ArchLang.txt), the [3D viewer license](licenses/ArchLang-3D.txt) and its [third-party notices](licenses/ArchLang-3D-Third-Party.txt).

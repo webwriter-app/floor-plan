@@ -3,6 +3,10 @@ import { applyEdit, decodePlan, defaultPlan, encodePlan } from './model.js'
 import { PlanCanvas, canvasStyles } from './canvas.js'
 import { Controls } from './controls.js'
 import { Viewport } from './viewport.js'
+import { ViewMode } from './view-mode.js'
+import { PrintPlan } from './print.js'
+import { PlanStatus } from './validation.js'
+import validationStyles from './validation.css'
 import { sanitizeSvg } from './svg-sanitize.ts'
 import styles from './styles.css'
 
@@ -24,20 +28,43 @@ function snapshot(host) {
 }
 
 export class WebwriterFloorPlan extends HTMLElement {
+  static optionGroups = {editing: {label:{_:'Editing'}}, view: {label:{_:'View'}}}
+  static options = {
+    allowAddRoom: {type:Boolean, inverted:true, attribute:'no-add-room', group:'editing', label:{_:'Allow adding rooms'}},
+    allowAddFurniture: {type:Boolean, inverted:true, attribute:'no-add-furniture', group:'editing', label:{_:'Allow adding furniture'}},
+    allow3D: {type:Boolean, inverted:true, attribute:'no-3d', group:'view', label:{_:'Allow 3D view'}},
+    showIssues: {type:Boolean, inverted:true, attribute:'no-issues', group:'view', label:{_:'Show issues'}},
+    showGrid: {type:Boolean, inverted:true, attribute:'no-grid', group:'view', label:{_:'Show grid'}},
+    gridScale: {type:Number, control:'input', attribute:'grid-scale', group:'view', label:{_:'Grid square size'}, unit:'m', min:0.001, step:0.001}
+  }
+  static observedAttributes = Object.values(this.options).map(option => option.attribute)
+
+  get allowAddRoom() { return !this.hasAttribute('no-add-room') }
+  get allowAddFurniture() { return !this.hasAttribute('no-add-furniture') }
+  get allow3D() { return !this.hasAttribute('no-3d') }
+  get showIssues() { return !this.hasAttribute('no-issues') }
+  get showGrid() { return !this.hasAttribute('no-grid') }
+  get gridScale() {
+    const metres = Number(this.getAttribute('grid-scale'))
+    return metres >= 0.001 && metres <= Number.MAX_SAFE_INTEGER / 1000 ? metres : 1
+  }
+
   constructor() {
     super()
+    this.internals = this.attachInternals()
     const root = this.attachShadow({mode: 'open'})
     const style = document.createElement('style')
-    style.textContent = styles + canvasStyles
+    style.textContent = styles + canvasStyles + validationStyles
     root.append(style)
     this.selection = null
     this.tool = 'select'
     this.controls = new Controls(root, {
       tool: (name, kind) => {
-        if (!this.isContentEditable || !this.plan) return
-        this.viewport.pan(false)
+        if (!this.isContentEditable || !this.plan || !this.canAdd(name)) return
+        this.controls.closeInspector()
+        this.viewport.endDrag()
         this.tool = name
-        this.kind = kind ?? (name === 'opening' ? 'opening' : undefined)
+        this.kind = kind
         this.controls.notify('')
         this.updateControls()
       },
@@ -46,22 +73,50 @@ export class WebwriterFloorPlan extends HTMLElement {
         this.selection = objects(this.plan).some(el => el.id === id) ? id : null
         this.updateControls()
       },
-      rename: id => { this.viewport.pan(false); this.canvas?.editLabel(id) },
       commit: command => this.commit(command)
     })
-    this.viewport = new Viewport(this.controls.container, () => {
+    this.viewport = new Viewport(this.controls.container, pointer => {
       this.canvas?.cancel()
       this.updateControls()
+      if (pointer && this.tool === 'item') {
+        const point = this.canvas?.worldPoint(pointer)
+        if (point) this.canvas.previewAt(point, {action:'item'})
+      }
     }, index => {
       this.levelIndex = index
       this.showPage(true)
       this.updateControls()
     })
+    this.views = new ViewMode(this.controls.shell, () => {
+      this.tool = 'select'
+      this.kind = undefined
+      this.canvas?.cancel()
+      this.viewport.endDrag()
+      this.controls.closeInspector()
+      this.controls.notify('')
+      this.updateControls()
+    })
+    this.status = new PlanStatus(this.views.stage.parentElement)
+    this.printPlan = new PrintPlan(this)
+  }
+
+  get selectionStates() {
+    return this.internals.states
+  }
+
+  focus(options) {
+    const root = this.shadowRoot
+    if (root?.activeElement?.isConnected) return
+    const target = this.views?.mode === '3d' && !this.views.canvas.hidden ? this.views.canvas : this.controls?.container
+    target?.focus(options)
   }
 
   connectedCallback() {
+    this.printPlan.connect()
+    this.views.fullscreen.sync()
     this.canvas = new PlanCanvas(this.controls.container, {
       viewport: this.viewport,
+      inspect: (id, anchor) => this.inspect(id, anchor),
       commit: command => this.commit(command),
       select: id => { this.selection = id; this.updateControls() },
       notify: message => this.controls.notify(message)
@@ -72,17 +127,48 @@ export class WebwriterFloorPlan extends HTMLElement {
     for (let ancestor = this.parentElement; ancestor; ancestor = ancestor.parentElement) {
       this.observer.observe(ancestor, {attributes:true, attributeFilter:['contenteditable']})
     }
+    this.syncSettings()
     this.refresh(true)
   }
 
+  canAdd(action) {
+    return action === 'room' ? this.allowAddRoom : action === 'item' ? this.allowAddFurniture : true
+  }
+
+  attributeChangedCallback(name, before, after) {
+    if (before === after || !this.isConnected || !this.canvas) return
+    this.syncSettings()
+    if (name === 'no-issues' && this.showIssues) this.status.update(this.source, this.compiled, this.blockProblem)
+    this.updateControls()
+  }
+
+  syncSettings() {
+    if (!this.canAdd(this.tool)) {
+      this.canvas?.cancel()
+      this.viewport.endDrag()
+      this.controls.closeInspector()
+      this.tool = 'select'
+      this.kind = undefined
+    }
+    this.viewport.setGrid(this.showGrid, this.gridScale)
+    this.views.setEnabled(this.allow3D)
+    this.status.root.hidden = !this.showIssues
+    if (!this.showIssues) this.status.disconnect()
+  }
+
   disconnectedCallback() {
-    this.viewport.endDrag()
+    this.status.disconnect()
+    this.printPlan.disconnect()
+    this.views.fullscreen.closeFallback()
+    this.views.disconnect()
+    this.controls.closeInspector()
+    this.viewport.disconnect()
     this.observer?.disconnect()
     this.canvas?.destroy()
     this.canvas = null
   }
 
-  refresh(force = false) {
+  refresh(force = false, keepView = false) {
     if (!this.isConnected) return
     const next = snapshot(this)
     const editable = this.isContentEditable
@@ -110,33 +196,44 @@ export class WebwriterFloorPlan extends HTMLElement {
       }
     }
     if (!editable || !this.plan) this.tool = 'select'
+    if (this.showIssues) this.status.update(this.source, this.compiled, this.blockProblem)
     if (!editable || !this.plan || !objects(this.plan).some(el => el.id === this.selection)) this.selection = null
     const pages = this.compiled?.pages ?? []
     this.viewport.level.replaceChildren(...pages.map(page => new Option(page.name || `Level ${page.level}`)))
     this.viewport.level.hidden = pages.length < 2
-    this.showPage()
+    this.showPage(false, keepView)
     this.updateControls()
   }
 
-  showPage(reset = false) {
+  showPage(reset = false, keepView = false) {
     const source = this.compiled?.pages?.[this.levelIndex]?.svg || this.compiled?.svg
     const svg = source && sanitizeSvg(source, {doc:this.ownerDocument, parser:new DOMParser()})
     this.svg = svg || null
     this.controls.drawing.replaceChildren(...(svg ? [svg] : []))
     const empty = this.plan && !this.plan.rooms.length && !this.plan.items.length
-    this.viewport.mount(this.svg, empty, reset)
+    this.viewport.mount(this.svg, empty, reset, keepView)
+    this.printPlan.update()
   }
 
   updateControls() {
-    const state = {svg:this.svg, plan:this.plan, editable:Boolean(this.editable && this.plan && !this.blockProblem),
-      tool:this.tool, kind:this.kind, selection:this.selection, viewOnly:!this.plan, problem:this.problem}
+    const state = {svg:this.svg, plan:this.plan, editable:Boolean(this.views.mode === '2d' && this.editable && this.plan && !this.blockProblem),
+      tool:this.tool, kind:this.kind, selection:this.selection, viewOnly:!this.plan, problem:this.problem,
+      allowAddRoom:this.allowAddRoom, allowAddFurniture:this.allowAddFurniture}
     this.controls.container.toggleAttribute('data-empty',Boolean(this.plan && !this.plan.rooms.length && !this.plan.items.length))
     this.controls.update(state)
-    this.canvas?.update({...state, editable: state.editable && !this.viewport.panning})
+    this.canvas?.update(state)
+    this.views.update(this.source, this.compiled)
+  }
+
+  inspect(id, anchor) {
+    if (!this.isContentEditable || !this.plan || !objects(this.plan).some(entry => entry.id === id)) return
+    this.selection = id
+    this.updateControls()
+    this.controls.openInspector(id, anchor)
   }
 
   commit(command) {
-    if (!this.isConnected || !this.isContentEditable || !this.editable || !this.plan) return false
+    if (!this.isConnected || !this.isContentEditable || !this.editable || !this.plan || this.views.mode !== '2d' || !this.canAdd(command.action)) return false
     const live = snapshot(this)
     if (live.problem || live.block !== this.block || live.source !== this.source) {
       this.refresh(true)
@@ -155,8 +252,23 @@ export class WebwriterFloorPlan extends HTMLElement {
       block.textContent = source
       if (!live.block) this.append(block)
       const previous = new Set(objects(this.plan).map(el => el.id))
-      this.selection = objects(updated).find(el => !previous.has(el.id))?.id ?? this.selection
-      this.refresh()
+      const removedOpenings = this.plan.openings.length - updated.openings.length
+      this.selection = command.action === 'moveRoom' ? command.id : command.action === 'room' ? updated.rooms.at(-1).id
+        : objects(updated).find(el => !previous.has(el.id))?.id ?? this.selection
+      if (command.action === 'room' || command.action === 'item') {
+        this.tool = 'select'
+        this.kind = undefined
+        this.controls.closeInspector()
+      }
+      this.refresh(false, true)
+      if ((command.action === 'moveRoom' || command.action === 'room') && removedOpenings > 0) {
+        this.controls.notify(removedOpenings === 1 ? 'One opening was removed where its wall changed.'
+          : `${removedOpenings} openings were removed where their walls changed.`)
+      }
+      if (command.action === 'opening') {
+        const anchor = [...this.svg.querySelectorAll('[data-arch-id]')].find(el => el.dataset.archId === this.selection)
+        this.inspect(this.selection, anchor)
+      }
       return true
     } catch (error) {
       this.controls.notify(error.message || 'This edit could not be applied.')

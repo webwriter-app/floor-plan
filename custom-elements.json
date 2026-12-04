@@ -7,7 +7,24 @@
       "kind": "class", "name": "WebwriterFloorPlan", "tagName": "webwriter-floor-plan", "customElement": true,
       "description": "An editable two-dimensional floor plan. One direct inert script of type text/x-archlang holds the authored drawing.",
       "superclass": {"name": "HTMLElement"},
-      "attributes": [{"name": "contenteditable", "description": "WebWriter's edit-mode signal. The drawing is read-only outside edit mode."}]
+      "members": [
+        {"kind": "field", "name": "selectionStates", "readonly": true, "type": {"text": "CustomStateSet"}, "description": "WebWriter's document editor maintains the widget’s element and capture selection states here."},
+        {"kind":"field", "name":"allowAddRoom", "readonly":true, "type":{"text":"boolean"}, "default":"true"},
+        {"kind":"field", "name":"allowAddFurniture", "readonly":true, "type":{"text":"boolean"}, "default":"true"},
+        {"kind":"field", "name":"allow3D", "readonly":true, "type":{"text":"boolean"}, "default":"true"},
+        {"kind":"field", "name":"showIssues", "readonly":true, "type":{"text":"boolean"}, "default":"true"},
+        {"kind":"field", "name":"showGrid", "readonly":true, "type":{"text":"boolean"}, "default":"true"},
+        {"kind":"field", "name":"gridScale", "readonly":true, "type":{"text":"number"}, "default":"1"}
+      ],
+      "attributes": [
+        {"name": "contenteditable", "description": "WebWriter's edit-mode signal. The drawing is read-only outside edit mode."},
+        {"name":"no-add-room", "description":"Disables adding rooms. Existing rooms remain editable."},
+        {"name":"no-add-furniture", "description":"Disables adding furniture. Existing furniture remains editable."},
+        {"name":"no-3d", "description":"Disables the 3D view."},
+        {"name":"no-issues", "description":"Hides plan diagnostics."},
+        {"name":"no-grid", "description":"Hides the drawing grid and its square-size key."},
+        {"name":"grid-scale", "description":"Side length of a grid square in metres. Defaults to 1."}
+      ]
     }],
     "exports": [{"kind": "custom-element-definition", "name": "webwriter-floor-plan", "declaration": {"name": "WebwriterFloorPlan", "module": "src/webwriter-floor-plan.js"}}]
   }]

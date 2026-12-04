@@ -59,6 +59,10 @@ function validateOpeningOption(key, value, supported) {
 }
 
 export function defaultPlan() {
+  return {rooms: [], items: [], openings: []};
+}
+
+export function studioPlan() {
   const rooms = [
     { id: "room_1", x: 0, y: 0, w: 4800, h: 5300, label: "Living / Kitchen", floor: "timber" },
     { id: "room_2", x: 4800, y: 0, w: 3200, h: 3100, label: "Bedroom", floor: "carpeting" },
@@ -146,6 +150,9 @@ function dimensionsValid(shape) {
 }
 
 function validate(plan, walls = wallsFor(plan.rooms)) {
+  if (plan.title !== undefined && (typeof plan.title !== "string" || /[\u0000-\u0009\u000b-\u001f\u007f]/.test(plan.title))) {
+    throw new Error("The plan name contains unsupported characters.");
+  }
   const ids = new Set(walls.map(wall => wall.id));
   for (const entry of [...plan.rooms, ...plan.items, ...plan.openings]) {
     if (typeof entry.id !== "string" || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(entry.id) || ids.has(entry.id)) {
@@ -207,7 +214,10 @@ function quoteLabel(label) {
 export function encodePlan(plan) {
   const walls = wallsFor(plan.rooms);
   validate(plan, walls);
-  const source = ['plan "Floor Plan" {', "  units mm", "  grid 1", "  theme rendered", "  dims auto overall"];
+  // Old drawings used this exact name for every untitled plan. Distinguish an
+  // author explicitly choosing the same name without changing existing drawings.
+  const named = plan.title === "Floor Plan" ? " # explicit title" : "";
+  const source = [`plan ${quoteLabel(plan.title ?? "Floor Plan")} {${named}`, "  units mm", "  grid 1", "  theme rendered", "  dims auto overall"];
   for (const wall of walls) {
     const point = coordinate => wall.axis === "h" ? `(${coordinate},${wall.line})` : `(${wall.line},${coordinate})`;
     const style = wall.shared ? "partition thickness 100" : "exterior thickness 160";
@@ -236,13 +246,18 @@ export function encodePlan(plan) {
 }
 
 const roomStatement = /^room id=(\w+) at \((-?\d+),(-?\d+)\) size (\d+)x(\d+) label "((?:[^"\\]|\\["\\n/!sS{}])*)" floor (\w+)$/;
+const planStatement = /^plan "((?:[^"\\]|\\["\\n/!sS{}])*)" \{( # explicit title)?$/;
 const openingStatement = /^(door|window|opening) id=(\w+)(?: (\w+))? on (wall_\d+) at (\d+(?:\.5)?) width (\d+)(?: hinge (left|right))?(?: swing (?:(in|out)|into \w+))?(?: slide (left|right))? # (\w+)\.(top|bottom|left|right)$/;
 const itemStatement = /^furniture id=(\w+) (\w+) at \((-?\d+),(-?\d+)\) size (\d+)x(\d+) rotate (\d+)$/;
 const normalizeSource = source => source.trim().split(/\r?\n/).map(line => line.trim());
 
 export function decodePlan(source) {
   const lines = normalizeSource(source);
+  const header = lines[0]?.match(planStatement);
+  if (!header) return null;
   const plan = { rooms: [], items: [], openings: [] };
+  const title = header[1].replace(/\\(["\\n/!sS{}])/g, (_, character) => character === "n" ? "\n" : character);
+  if (title !== "Floor Plan" || header[2]) plan.title = title;
   for (const line of lines) {
     const roomMatch = line.match(roomStatement);
     const itemMatch = line.match(itemStatement);
@@ -340,8 +355,15 @@ export function fitOpening(plan, command) {
 }
 
 function changeOpening(opening, command) {
-  const { kind = opening.kind, offset = opening.offset, width = opening.width } = command;
-  const next = { ...opening, kind, offset, width };
+  const type = command.type ?? opening.type;
+  if (!Object.hasOwn(openingWidths, type)) throw new Error("Choose an opening type and a width of at least 300 mm.");
+  const typeDefault = { door: "hinged", window: "fixed", opening: "opening" }[type];
+  const requestedKind = command.kind ?? opening.kind;
+  const kind = command.kind === undefined && defaultWidth(type, requestedKind) === undefined
+    ? typeDefault
+    : requestedKind;
+  const { offset = opening.offset, width = opening.width } = command;
+  const next = { ...opening, type, kind, offset, width };
   const supported = openingOptions(next.type, kind);
   for (const key of optionalOpeningKeys) {
     const value = command[key];
@@ -400,6 +422,87 @@ function resizeRoom(plan, { id, side, value }) {
   return { ...plan, rooms, openings };
 }
 
+// Keep the rectangular drawing model. Both cuts cover exactly the remaining
+// floor. Prefer fewer pieces, then the shorter length of new partitions.
+function remainingFloor(room, placed) {
+  const right = room.x + room.w, bottom = room.y + room.h;
+  const x = Math.max(room.x, placed.x), y = Math.max(room.y, placed.y);
+  const r = Math.min(right, placed.x + placed.w), b = Math.min(bottom, placed.y + placed.h);
+  if (x >= r || y >= b) return [room];
+  const rect = (x, y, r, b) => ({x, y, w:r-x, h:b-y});
+  const cuts = [
+    [rect(room.x,room.y,right,y), rect(room.x,b,right,bottom), rect(room.x,y,x,b), rect(r,y,right,b)],
+    [rect(room.x,room.y,x,bottom), rect(r,room.y,right,bottom), rect(x,room.y,r,y), rect(x,b,r,bottom)],
+  ].map(cut => cut.filter(piece => piece.w > 0 && piece.h > 0))
+    .filter(cut => cut.every(piece => piece.w >= minimumRoom && piece.h >= minimumRoom));
+  if (!cuts.length) throw new Error("This placement would leave a room narrower than 600 mm. Place it closer to the edge or leave more space.");
+  const perimeter = cut => cut.reduce((n, p) => n + p.w + p.h, 0);
+  cuts.sort((a,b) => a.length - b.length || perimeter(a) - perimeter(b));
+  return cuts[0].sort((a,b) => b.w*b.h - a.w*a.h || a.y-b.y || a.x-b.x);
+}
+
+function placeRoom(plan, placed, original = null) {
+  const {id, x, y} = placed;
+  if (!dimensionsValid(placed)) throw new Error("Choose a valid room position.");
+  if (placed.w < minimumRoom || placed.h < minimumRoom) throw new Error("Rooms must be at least 600 mm wide and tall.");
+  if (original && x === original.x && y === original.y) return plan;
+
+  const ids = new Set([...plan.rooms, ...plan.items, ...plan.openings].map(entry => entry.id));
+  ids.add(id);
+  let next = 1;
+  const allocate = () => {
+    while (ids.has(`room_${next}`)) next++;
+    const id = `room_${next++}`;
+    ids.add(id);
+    return id;
+  };
+  const pieces = new Map();
+  for (const room of plan.rooms) {
+    if (room.id === id) { pieces.set(id,[placed]); continue; }
+    const rest = remainingFloor(room, placed);
+    pieces.set(room.id, rest.map((shape,i) => shape === room ? room : i === 0 ? {...room, ...shape}
+      : {...room, ...shape, id:allocate(), label:`${room.label || 'Room'} ${i+1}`}));
+  }
+  const rooms = [...pieces.values()].flat();
+  if (!original) rooms.push(placed);
+  const dx = original ? x-original.x : 0, dy = original ? y-original.y : 0;
+  const items = !original ? plan.items : plan.items.map(item => {
+    const cx = item.x + item.w/2, cy = item.y + item.h/2;
+    return original.x <= cx && cx < original.x+original.w && original.y <= cy && cy < original.y+original.h
+      ? {...item, x:item.x+dx, y:item.y+dy} : item;
+  });
+
+  const walls = wallsFor(rooms);
+  const openings = [];
+  for (const opening of plan.openings) {
+    const span = openingSpan(plan.rooms, opening);
+    if (opening.room === id) {
+      const along = span.axis === 'h' ? dx : dy;
+      span.line += span.axis === 'h' ? dy : dx;
+      span.start += along;
+      span.end += along;
+    }
+    // Keep an intact fitting at its intended position. A cut through the
+    // fitting, or removal of its wall, removes it together with that wall.
+    if (!walls.some(wall => hostsOpening(wall,span))) continue;
+    const side = opening.side;
+    const heirs = pieces.get(opening.room);
+    let owner = heirs.find(room => hostsOpening(edge(room,side),span));
+    if (!owner) owner = rooms.find(room => hostsOpening(edge(room,side),span));
+    const newSide = owner ? side : opposite[side];
+    if (!owner) owner = rooms.find(room => hostsOpening(edge(room,newSide),span));
+    if (!owner) continue;
+    const next = {...opening, room:owner.id, side:newSide,
+      offset:(span.start + span.end)/2 - edge(owner,newSide).start};
+    // A fitted door stays on its original swing side if its owner changes sides.
+    if (side !== newSide && openingOptions(opening.type,opening.kind).includes('swing')) {
+      next.swing = opening.swing === 'out' ? 'in' : 'out';
+    }
+    openings.push(next);
+  }
+  return {...plan, rooms, items, openings};
+}
+
 export function applyEdit(plan, command) {
   const { action, id, x, y } = command;
   let updated;
@@ -407,14 +510,24 @@ export function applyEdit(plan, command) {
     case "room": {
       const { w, h, floor = FLOORS[0] } = command;
       const room = { id: nextId(plan, "room"), x, y, w, h, label: `Room ${plan.rooms.length + 1}`, floor };
-      updated = { ...plan, rooms: [...plan.rooms, room] };
+      updated = placeRoom(plan, room);
       break;
     }
     case "resize":
       updated = resizeRoom(plan, command);
       break;
+    case "moveRoom": {
+      const original = plan.rooms.find(room => room.id === id);
+      if (!original) throw new Error("This room no longer exists.");
+      updated = placeRoom(plan, {...original, x, y}, original);
+      break;
+    }
     case "rename":
       updated = { ...plan, rooms: replaceById(plan.rooms, id, room => ({ ...room, label: command.label })) };
+      break;
+    case "title":
+      updated = { ...plan, title: command.title };
+      if (command.title === "") delete updated.title;
       break;
     case "floor":
       updated = { ...plan, rooms: replaceById(plan.rooms, id, room => ({ ...room, floor: command.floor })) };
@@ -439,6 +552,7 @@ export function applyEdit(plan, command) {
       break;
     case "delete":
       updated = {
+        ...plan,
         rooms: plan.rooms.filter(room => room.id !== id),
         items: plan.items.filter(item => item.id !== id),
         openings: plan.openings.filter(opening => opening.id !== id && opening.room !== id),

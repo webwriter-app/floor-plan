@@ -1,0 +1,39 @@
+<webwriter-floor-plan><script type="text/x-archlang">plan "Primary Classroom" {
+  units mm
+  grid 1
+  theme rendered
+  dims auto overall
+  wall id=wall_1 exterior thickness 160 { (0,0) (9000,0) }
+  wall id=wall_2 exterior thickness 160 { (9000,0) (11600,0) }
+  wall id=wall_3 exterior thickness 160 { (0,6800) (9000,6800) }
+  wall id=wall_4 exterior thickness 160 { (9000,6800) (11600,6800) }
+  wall id=wall_5 exterior thickness 160 { (0,0) (0,6800) }
+  wall id=wall_6 partition thickness 100 { (9000,0) (9000,3000) }
+  wall id=wall_7 partition thickness 100 { (9000,3000) (9000,6800) }
+  wall id=wall_8 partition thickness 100 { (9000,3000) (11600,3000) }
+  wall id=wall_9 exterior thickness 160 { (11600,0) (11600,3000) }
+  wall id=wall_10 exterior thickness 160 { (11600,3000) (11600,6800) }
+  room id=classroom at (0,0) size 9000x6800 label "Classroom" floor timber
+  room id=storage at (9000,0) size 2600x3000 label "Teaching Store" floor concrete
+  room id=quiet at (9000,3000) size 2600x3800 label "Reading Corner" floor carpeting
+  door id=entry double on wall_3 at 7000 width 1600 swing in # classroom.bottom
+  door id=store_door hinged on wall_6 at 1800 width 900 swing in # storage.left
+  door id=reading_door sliding on wall_7 at 1800 width 1400 # quiet.left
+  window id=window1 sliding on wall_1 at 2000 width 1800 # classroom.top
+  window id=window2 sliding on wall_1 at 5000 width 1800 # classroom.top
+  window id=window3 casement on wall_5 at 3200 width 1600 # classroom.left
+  window id=window4 tilt on wall_10 at 1900 width 1300 # quiet.right
+  furniture id=teacherdesk desk at (3700,500) size 1400x700 rotate 0
+  furniture id=group1 table at (700,3300) size 1400x800 rotate 0
+  furniture id=group2 table at (2700,3300) size 1400x800 rotate 0
+  furniture id=group3 table at (5000,3300) size 1400x800 rotate 0
+  furniture id=group4 table at (700,5000) size 1400x800 rotate 0
+  furniture id=group5 table at (2700,5000) size 1400x800 rotate 0
+  furniture id=group6 table at (5000,5000) size 1400x800 rotate 0
+  furniture id=library bookshelf at (10800,1000) size 350x1800 rotate 90
+  furniture id=readingrug rug at (9200,3100) size 2200x1000 rotate 0
+  furniture id=armchair1 armchair at (10400,4000) size 850x850 rotate 0
+  furniture id=armchair2 armchair at (10400,5600) size 850x850 rotate 0
+  furniture id=store_shelf bookshelf at (10300,600) size 350x1800 rotate 90
+}
+</script></webwriter-floor-plan>

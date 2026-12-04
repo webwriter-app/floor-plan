@@ -1,0 +1,48 @@
+<webwriter-floor-plan><script type="text/x-archlang">plan "Family Apartment" {
+  units mm
+  grid 1
+  theme rendered
+  dims auto overall
+  wall id=wall_1 exterior thickness 160 { (0,0) (5000,0) }
+  wall id=wall_2 exterior thickness 160 { (5000,0) (8500,0) }
+  wall id=wall_3 partition thickness 100 { (0,4000) (5000,4000) }
+  wall id=wall_4 partition thickness 100 { (5000,4000) (8500,4000) }
+  wall id=wall_5 exterior thickness 160 { (0,0) (0,4000) }
+  wall id=wall_6 exterior thickness 160 { (0,4000) (0,5800) }
+  wall id=wall_7 exterior thickness 160 { (0,5800) (0,8000) }
+  wall id=wall_8 partition thickness 100 { (5000,0) (5000,4000) }
+  wall id=wall_9 partition thickness 100 { (5000,5800) (5000,8000) }
+  wall id=wall_10 exterior thickness 160 { (8500,0) (8500,4000) }
+  wall id=wall_11 exterior thickness 160 { (8500,4000) (8500,5800) }
+  wall id=wall_12 exterior thickness 160 { (8500,5800) (8500,8000) }
+  wall id=wall_13 partition thickness 100 { (0,5800) (5000,5800) }
+  wall id=wall_14 partition thickness 100 { (5000,5800) (8500,5800) }
+  wall id=wall_15 exterior thickness 160 { (0,8000) (5000,8000) }
+  wall id=wall_16 exterior thickness 160 { (5000,8000) (8500,8000) }
+  room id=living at (0,0) size 5000x4000 label "Living Room" floor timber
+  room id=kitchen at (5000,0) size 3500x4000 label "Kitchen" floor tile
+  room id=hall at (0,4000) size 8500x1800 label "Hall" floor stone
+  room id=bedroom at (0,5800) size 5000x2200 label "Bedroom" floor carpeting
+  room id=bath at (5000,5800) size 3500x2200 label "Bathroom" floor tile
+  door id=entry hinged on wall_6 at 900 width 900 swing in # hall.left
+  door id=living_hall hinged on wall_3 at 2500 width 900 swing in # living.bottom
+  door id=kitchen_hall sliding on wall_4 at 1750 width 1000 # kitchen.bottom
+  door id=bed_hall hinged on wall_13 at 2500 width 900 swing in # bedroom.top
+  door id=bath_hall sliding on wall_14 at 1750 width 900 # bath.top
+  window id=window1 casement on wall_1 at 1800 width 1800 # living.top
+  window id=window2 sliding on wall_2 at 1750 width 1500 # kitchen.top
+  window id=window3 casement on wall_15 at 2500 width 1600 # bedroom.bottom
+  window id=window4 tilt on wall_16 at 1700 width 800 # bath.bottom
+  furniture id=sofa sofa at (400,400) size 2100x900 rotate 0
+  furniture id=coffee coffee_table at (900,1650) size 1000x500 rotate 0
+  furniture id=rug rug at (300,1000) size 2200x1600 rotate 0
+  furniture id=table table at (6200,2100) size 1400x800 rotate 0
+  furniture id=stove stove at (5200,300) size 600x650 rotate 0
+  furniture id=sink kitchen_sink at (7400,300) size 850x600 rotate 0
+  furniture id=counter counter at (6200,300) size 1200x600 rotate 0
+  furniture id=bed bed at (300,5900) size 1500x2000 rotate 0
+  furniture id=wardrobe wardrobe at (3000,5900) size 1600x600 rotate 0
+  furniture id=shower shower at (7400,5900) size 900x900 rotate 0
+  furniture id=chair chair at (7700,2300) size 450x450 rotate 90
+}
+</script></webwriter-floor-plan>
