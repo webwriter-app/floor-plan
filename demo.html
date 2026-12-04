@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Floor plan • WebWriter</title>
+<style>
+  :root {font: 16px/1.5 system-ui,sans-serif; color:#203d3b; background:#f1f3ef}
+  body { margin:clamp(8px,3vw,40px) auto; max-width:1100px; padding:0 clamp(4px,2vw,24px) }
+  nav {display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+  nav span {font-weight:600} nav button {font:inherit;padding:.3em .75em;background:white;color:inherit;border:1px solid #91a59a;border-radius:6px}
+</style>
+<script type="module" src="./dist/webwriter-floor-plan.js"></script></head>
+<body>
+<nav aria-label="Preview mode"><span>WebWriter widget preview</span><button type="button" id="mode">Switch to reading</button></nav>
+<webwriter-floor-plan contenteditable="true"></webwriter-floor-plan>
+<script type="module">
+const plan = document.querySelector('webwriter-floor-plan'), toggle = document.querySelector('#mode')
+toggle.addEventListener('click', () => {
+  const reading = plan.hasAttribute('contenteditable')
+  plan.toggleAttribute('contenteditable', !reading)
+  toggle.textContent = reading ? 'Switch to editing' : 'Switch to reading'
+})
+</script>
+</body></html>

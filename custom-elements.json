@@ -1,0 +1,14 @@
+{
+  "schemaVersion": "1.0.0",
+  "modules": [{
+    "kind": "javascript-module",
+    "path": "src/webwriter-floor-plan.js",
+    "declarations": [{
+      "kind": "class", "name": "WebwriterFloorPlan", "tagName": "webwriter-floor-plan", "customElement": true,
+      "description": "An editable two-dimensional floor plan. One direct inert script of type text/x-archlang holds the authored drawing.",
+      "superclass": {"name": "HTMLElement"},
+      "attributes": [{"name": "contenteditable", "description": "WebWriter's edit-mode signal. The drawing is read-only outside edit mode."}]
+    }],
+    "exports": [{"kind": "custom-element-definition", "name": "webwriter-floor-plan", "declaration": {"name": "WebwriterFloorPlan", "module": "src/webwriter-floor-plan.js"}}]
+  }]
+}

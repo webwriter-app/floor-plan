@@ -1,0 +1,73 @@
+{
+  "name": "@webwriter/floor-plan",
+  "version": "0.1.0",
+  "description": "Draw and furnish measured floor plans directly on a two-dimensional plan.",
+  "type": "module",
+  "license": "MIT",
+  "keywords": [
+    "webwriter-widget",
+    "widget-editable",
+    "widget-allows-pointer-input",
+    "widget-allows-keyboard-input",
+    "widget-allows-touch-input",
+    "widget-responsive",
+    "widget-lang-en",
+    "floor-plan",
+    "architecture"
+  ],
+  "files": [
+    "dist",
+    "src",
+    "snippets",
+    "assets",
+    "licenses",
+    "LICENSE",
+    "custom-elements.json",
+    "docs/editor.png",
+    "docs/design.md"
+  ],
+  "exports": {
+    "./widgets/webwriter-floor-plan.*": {
+      "source": "./src/webwriter-floor-plan.js",
+      "default": "./dist/webwriter-floor-plan.*"
+    },
+    "./snippets/empty.html": "./snippets/empty.html",
+    "./snippets/studio.html": "./snippets/studio.html",
+    "./icon": "./assets/icon.svg",
+    "./custom-elements.json": "./custom-elements.json"
+  },
+  "editingConfig": {
+    ".": {
+      "label": "Floor Plan"
+    },
+    "./widgets/webwriter-floor-plan": {
+      "label": "Floor Plan"
+    },
+    "./snippets/empty": {
+      "label": "Blank floor plan",
+      "iconWidget": "webwriter-floor-plan"
+    },
+    "./snippets/studio": {
+      "label": "Furnished studio",
+      "iconWidget": "webwriter-floor-plan"
+    }
+  },
+  "customElements": "custom-elements.json",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "prepublishOnly": "npm run build",
+    "preview": "node scripts/preview.mjs",
+    "test": "node --test test/*.test.js",
+    "test:browser": "node --test test/browser.mjs",
+    "test:webwriter": "node test/webwriter.mjs"
+  },
+  "devDependencies": {
+    "@chanmeng666/archlang": "1.70.0",
+    "esbuild": "0.28.2",
+    "playwright-core": "1.65.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/webwriter-app/floor-plan.git"
+  }
+}
