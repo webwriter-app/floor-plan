@@ -476,14 +476,25 @@ try {
   assert.equal(await emptySource.textContent(), sourceAfterMove);
   console.log("Room position moved 1 m and WebWriter undo/redo restored exact source snapshots.");
   console.log("Completed room drawing and wall-handle resizing kept their native canvas focus.");
+  await page.frameLocator("iframe.editor-frame").getByText("Outside canvas", {exact:true}).click();
+  const widgetCountBeforeInsert = await editorFrame.locator("webwriter-floor-plan").evaluateAll(elements => {
+    window.__floorPlanWidgetsBeforeInsert = new Set(elements);
+    return elements.length;
+  });
   await host.evaluate(async editor => {
     const pkg = editor.installedPackages.find(entry => entry.name === "@webwriter/floor-plan");
     const blank = pkg?.members.find(entry => entry.kind === "snippet" && entry.insertable && entry.label === "Blank floor plan");
     if (!blank) throw Error("The blank floor-plan snippet did not appear in WebWriter's insertion catalog.");
+    for (const label of ["Apartment", "Office", "Classroom"]) {
+      if (!pkg.members.some(entry => entry.kind === "snippet" && entry.insertable && entry.label === label)) throw Error(`${label} did not appear in WebWriter's insertion catalog.`);
+    }
     await editor.insertPackageMember(blank);
     if (editor.packageError) throw Error(editor.packageError);
   });
-  const insertedBlank = editorFrame.locator("webwriter-floor-plan").nth(2);
+  const insertedIndex = await editorFrame.locator("webwriter-floor-plan").evaluateAll(elements => elements.findIndex(element => !window.__floorPlanWidgetsBeforeInsert.has(element)));
+  assert.equal(await editorFrame.locator("webwriter-floor-plan").count(), widgetCountBeforeInsert + 1);
+  assert.notEqual(insertedIndex, -1, "The blank snippet should create a new floor-plan element.");
+  const insertedBlank = editorFrame.locator("webwriter-floor-plan").nth(insertedIndex);
   await insertedBlank.locator(".floor-drawing > svg").waitFor();
   assert.equal(await insertedBlank.evaluate(element => element.plan.rooms.length), 0);
   assert.equal(await insertedBlank.evaluate(element => [element.allowAddRoom, element.allowAddFurniture, element.allow3D, element.showIssues, element.showGrid, element.gridScale]

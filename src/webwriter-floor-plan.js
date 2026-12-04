@@ -249,8 +249,17 @@ export class WebwriterFloorPlan extends HTMLElement {
       if (result.errors.length || !result.svg) throw Error('These measurements cannot be drawn. The plan was left unchanged.')
       const block = live.block || this.ownerDocument.createElement('script')
       if (!live.block) block.type = type
-      block.textContent = source
-      if (!live.block) this.append(block)
+      this.dispatchEvent(new Event('ww-transactionstart',{bubbles:true,composed:true}))
+      try {
+        const current = snapshot(this)
+        if (current.block !== live.block || current.source !== live.source || current.problem) {
+          throw Error('The plan changed before this edit could be saved. Try again on the current drawing.')
+        }
+        block.textContent = source
+        if (!live.block) this.append(block)
+      } finally {
+        this.dispatchEvent(new Event('ww-transactionend',{bubbles:true,composed:true}))
+      }
       const previous = new Set(objects(this.plan).map(el => el.id))
       const removedOpenings = this.plan.openings.length - updated.openings.length
       this.selection = command.action === 'moveRoom' ? command.id : command.action === 'room' ? updated.rooms.at(-1).id

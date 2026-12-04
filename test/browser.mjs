@@ -538,17 +538,26 @@ test('drawing a room across an existing room previews subdivisions and selects t
   await host.evaluate((el,html)=>el.insertAdjacentHTML('beforeend',html),script)
   await host.locator('.floor-drawing > svg').getByText('Existing',{exact:true}).waitFor()
   const saved = await source()
+  await host.evaluate(el => {
+    el.transactionLog = []
+    for (const type of ['ww-transactionstart','ww-transactionend']) el.ownerDocument.addEventListener(type, e => {
+      if (e.target === el) el.transactionLog.push([e.type,e.composed,el.querySelector('script').textContent])
+    })
+  })
   await tool('room')
   await page.mouse.move(...await screen(2000,1000)); await page.mouse.down()
   await page.mouse.move(...await screen(4000,2000),{steps:5})
   await host.locator('.plan-canvas-draft').first().waitFor()
   assert.ok(await host.locator('.plan-canvas-draft').count() >= 3)
   assert.equal(await source(),saved)
+  assert.deepEqual(await host.evaluate(el=>el.transactionLog),[])
   await page.mouse.up()
   const added = (await plan()).rooms.find(room=>room.label==='Room 2')
   assert.ok(added)
   assert.ok((await plan()).rooms.length > 2)
   assert.equal(await host.evaluate(el=>el.selection),added.id)
+  assert.deepEqual(await host.evaluate(el=>el.transactionLog),[
+    ['ww-transactionstart',true,saved], ['ww-transactionend',true,await source()]])
 })
 
 test('drawing controls follow the WebWriter theme without recoloring authored finishes', async t => {
