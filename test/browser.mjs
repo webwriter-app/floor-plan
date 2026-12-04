@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { readFile } from 'node:fs/promises'
 import { preview } from '../scripts/preview.mjs'
-import { decodePlan, encodePlan } from '../src/model.js'
+import { decodePlan, encodePlan, roomArea } from '../src/model.js'
 
 let server, browser, url
 before(async () => {
@@ -127,6 +127,67 @@ test('direct edit, adjacent walls, floor finishes, palette placement and calcula
   assert.equal(await fitting.isVisible(),true)
   assert.equal((await plan()).openings.at(-1).id,plain.id)
 
+})
+
+test('drawing across a room corner preserves the connected remainder as an irregular room', async t => {
+  const {page,host,drag,click,plan} = await setup(t)
+  const authored = {rooms:[{id:'room_1',x:0,y:0,w:6000,h:6000,label:'Original',floor:'timber'}],items:[],openings:[]}
+  await host.evaluate((el,source) => {
+    const block = document.createElement('script')
+    block.type = 'text/x-archlang'
+    block.textContent = source
+    el.append(block)
+  },encodePlan(authored))
+  await host.locator('[data-arch-id="room_1"]').first().waitFor()
+  await host.getByRole('button',{name:'Zoom out'}).click()
+  await host.getByRole('button',{name:'Zoom out'}).click()
+  await host.getByRole('button',{name:'Add room',exact:true}).click()
+  await drag(4000,4000,7000,7000,false)
+  const remainderDraft = host.locator('path.plan-canvas-draft')
+  await remainderDraft.waitFor()
+  assert.equal(await remainderDraft.count(),1)
+  assert.equal(await host.locator('rect.plan-canvas-draft').count(),1)
+  await page.mouse.up()
+  const placed = await plan()
+  assert.equal(placed.rooms.length,2)
+  const original = placed.rooms.find(room => room.id === 'room_1')
+  assert.equal(original.label,'Original')
+  assert.equal(roomArea(original),32_000_000)
+  assert.ok(original.rings?.[0]?.length > 4)
+  assert.match(await host.locator('.floor-summary').textContent(),/41\s*m²/)
+  await click(1000,1000)
+  await host.locator('[data-plan-room="room_1"]').first().waitFor()
+  assert.match(await host.locator('.floor-selection').textContent(),/Original · 32 m²/)
+  await click(5500,5500)
+  const added = placed.rooms.find(room => room.id !== 'room_1')
+  await host.locator(`[data-plan-room="${added.id}"]`).first().waitFor()
+
+  await host.getByRole('button',{name:'Edit Original'}).click()
+  const inspector = host.getByRole('dialog',{name:'Original'})
+  const walls = inspector.getByRole('group',{name:'Walls',exact:true})
+  const edgeOptions = await walls.getByLabel('Wall',{exact:true}).locator('option').evaluateAll(options => options.map(option => option.value))
+  assert.ok(edgeOptions.includes('edge_0'))
+  await walls.getByLabel('Wall',{exact:true}).selectOption('edge_0')
+  await walls.getByLabel('Wall coordinate (m)',{exact:true}).fill('3')
+  await walls.getByRole('button',{name:'Move wall'}).click()
+  const current = await plan()
+  assert.equal(current.rooms.length,2)
+  await host.getByRole('button',{name:'Close precise editing'}).click()
+  await click(8000,1000)
+  await host.locator('.floor-board').focus()
+  await page.keyboard.press('Enter')
+  const placement = host.getByRole('group',{name:'Place opening',exact:true})
+  await placement.getByLabel('Room',{exact:true}).selectOption('room_1')
+  const wallSelector = placement.getByLabel('Wall',{exact:true})
+  const selectableEdges = await wallSelector.locator('option').evaluateAll(options => options.map(option => option.value))
+  assert.ok(selectableEdges.some(side => side.startsWith('edge_')))
+  await wallSelector.focus()
+  await page.keyboard.press('ArrowDown')
+  const wall = await wallSelector.inputValue()
+  assert.ok(wall.startsWith('edge_'))
+  await placement.getByRole('button',{name:'Add opening'}).click()
+  assert.equal((await plan()).openings[0].room,'room_1')
+  assert.ok((await plan()).openings[0].side.startsWith('edge_'))
 })
 
 test('one-shot room and furniture additions preview at the pointer, then return to Select', async t => {
@@ -548,13 +609,14 @@ test('drawing a room across an existing room previews subdivisions and selects t
   await page.mouse.move(...await screen(2000,1000)); await page.mouse.down()
   await page.mouse.move(...await screen(4000,2000),{steps:5})
   await host.locator('.plan-canvas-draft').first().waitFor()
-  assert.ok(await host.locator('.plan-canvas-draft').count() >= 3)
+  assert.equal(await host.locator('.plan-canvas-draft').count(),2)
+  assert.equal(await host.locator('path.plan-canvas-draft').count(),1)
   assert.equal(await source(),saved)
   assert.deepEqual(await host.evaluate(el=>el.transactionLog),[])
   await page.mouse.up()
   const added = (await plan()).rooms.find(room=>room.label==='Room 2')
   assert.ok(added)
-  assert.ok((await plan()).rooms.length > 2)
+  assert.equal((await plan()).rooms.length,2)
   assert.equal(await host.evaluate(el=>el.selection),added.id)
   assert.deepEqual(await host.evaluate(el=>el.transactionLog),[
     ['ww-transactionstart',true,saved], ['ww-transactionend',true,await source()]])

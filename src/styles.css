@@ -525,7 +525,7 @@
   display: none; margin: 0; max-inline-size: 100%; background: transparent;
   color: #141414; break-inside: avoid; font: 11pt/1.35 Arial, sans-serif;
 }
-.floor-print figcaption { margin: 0 0 2mm; font-size: 15pt; font-weight: 650; overflow-wrap: anywhere; break-after: avoid; }
+.floor-print figcaption { display: none; }
 :host(.ww-beforeprint) .floor-shell, :host(.ww-beforeprint) :popover-open { display: none !important; }
 :host(.ww-beforeprint) .floor-print { display: block; }
 @media print {

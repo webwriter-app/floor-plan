@@ -56,6 +56,8 @@ function normalizeDiagnostic(source, compiled, value, fallbackSeverity) {
 export function collectPlanDiagnostics(source = '', compiled = null, blockProblem = '') {
   const diagnostics = []
   const seen = new Set()
+  const tileOwners = new Map(Array.from(source.matchAll(/^\s*room id=(\w+).* # ww-floor (\w+)$/gm),
+    ([,tile,room]) => [tile,room]))
   const add = (value, severity) => {
     const diagnostic = normalizeDiagnostic(source, compiled, value, severity)
     if (!diagnostic) return
@@ -71,7 +73,22 @@ export function collectPlanDiagnostics(source = '', compiled = null, blockProble
   for (const diagnostic of compiled?.warnings ?? []) add(diagnostic, 'warning')
   if (source) {
     try {
-      for (const diagnostic of lint(source) ?? []) add(diagnostic)
+      const lintIssues = lint(source) ?? []
+      const disconnected = new Set(lintIssues.filter(issue => issue.code === 'W_ROOM_DISCONNECTED')
+        .map(issue => astNodeAt(compiled,issue.span?.start)?.id))
+      for (const issue of lintIssues) {
+        const roomId = astNodeAt(compiled,issue.span?.start)?.id
+        const owner = tileOwners.get(roomId)
+        if (issue.code === 'W_ROOM_DISCONNECTED' && owner && (
+          owner !== roomId || [...tileOwners].some(([tile,room]) => room === owner && !disconnected.has(tile))
+        )) continue
+        if (issue.code === 'W_BOUNDARY_NO_WALL' && owner) {
+          // ArchLang sees tile seams inside a room with a hole. They need no wall.
+          const rooms = issue.hints?.map(hint => hint.match(/^The rooms are "([^"]+)" and "([^"]+)"/)).find(Boolean)
+          if (rooms && tileOwners.get(rooms[1]) === owner && tileOwners.get(rooms[2]) === owner) continue
+        }
+        add(issue)
+      }
     } catch {
       // Compilation errors already explain an invalid source; lint may not parse it.
     }

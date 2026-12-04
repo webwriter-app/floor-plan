@@ -1,5 +1,5 @@
 import { keepWidgetInputLocal } from './history.js'
-import { FLOORS, DOORS, WINDOWS, ITEMS, openingOptions } from './model.js'
+import { FLOORS, DOORS, WINDOWS, ITEMS, openingOptions, roomEdges, roomArea } from './model.js'
 
 const icons = {
   room: 'M4 4h16v16H4z M11 20h5',
@@ -230,7 +230,7 @@ export class Controls {
     this.kind = kind
 
     const rooms = plan?.rooms ?? []
-    const area = rooms.reduce((sum, room) => sum + room.w * room.h / 1e6, 0)
+    const area = rooms.reduce((sum, room) => sum + roomArea(room) / 1e6, 0)
     this.summary.textContent = plan ? `${rooms.length} ${rooms.length === 1 ? 'room' : 'rooms'} · ${number.format(area)} m²` : ''
     if (problem || this.problem) this.notify(problem)
     this.problem = problem
@@ -321,7 +321,7 @@ export class Controls {
   updateSelection(room, item, opening) {
     const entry = room ?? item ?? opening
     const title = room?.label || label(item?.kind ?? opening?.type ?? 'Room')
-    const metrics = room || item ? `${size(entry.w)} × ${size(entry.h)} m` : opening ? `${size(opening.width)} m wide` : ''
+    const metrics = room ? `${number.format(roomArea(room) / 1e6)} m²` : item ? `${size(entry.w)} × ${size(entry.h)} m` : opening ? `${size(opening.width)} m wide` : ''
     const key = JSON.stringify([entry?.id, title, metrics, !!room])
     if (key === this.selectionKey) return
     this.selectionKey = key
@@ -461,21 +461,38 @@ export class Controls {
       command('Room position', position(room.x,room.y), 'Move room',
         ({x,y}) => ({action:'moveRoom', id:room.id, x:millimetres(x), y:millimetres(y)}))
       command('Floor finish', [['floor', 'Finish', room.floor, FLOORS]], 'Apply finish', ({floor}) => ({action: 'floor', id: room.id, floor}))
+      const edges = roomEdges(room)
+      const edgeOptions = edges.map(({side}, index) => [side, sides.includes(side) ? label(side) : `Wall ${index + 1}`])
+      const initialEdge = edges.find(edge => edge.side === 'right') ?? edges[0]
       command('Walls', [
-        ['side', 'Wall', 'right', sides],
-        ['value', 'Wall coordinate (m)', metres(room.x + room.w)],
+        ['side', 'Wall', initialEdge?.side ?? 'right', edgeOptions],
+        ['value', 'Wall coordinate (m)', metres(initialEdge?.line ?? room.x + room.w)],
       ], 'Move wall', ({side, value}) => ({action: 'resize', id: room.id, side, value: millimetres(value)}))
       const form = this.fields.lastElementChild
       form.elements.side.addEventListener('change', () => {
-        const coordinates = { top: room.y, right: room.x + room.w, bottom: room.y + room.h, left: room.x }
-        form.elements.value.value = metres(coordinates[form.elements.side.value])
+        const edge = edges.find(entry => entry.side === form.elements.side.value)
+        if (edge) form.elements.value.value = metres(edge.line)
       })
     }
     if (!this.contextId && !item && !opening && roomOptions.length) {
-      command('Place opening', [
+      const openingRoom = plan.rooms.find(entry => entry.id === (room?.id ?? roomOptions[0][0]))
+      const openingSides = roomEdges(openingRoom).map(({side}, index) => [side, sides.includes(side) ? label(side) : `Wall ${index + 1}`])
+      const placeOpening = command('Place opening', [
         ['room', 'Room', room?.id ?? roomOptions[0][0], roomOptions],
-        ['side', 'Wall', sides[0], sides], ['offset', 'Center along wall (m)', 0.5],
+        ['side', 'Wall', openingSides[0]?.[0] ?? 'top', openingSides], ['offset', 'Center along wall (m)', 0.5],
       ], 'Add opening', ({room, side, offset}) => ({action:'opening', type:'opening', kind:'opening', room, side, offset:millimetres(offset)}))
+      placeOpening.elements.room.addEventListener('change', () => {
+        const selectedRoom = plan.rooms.find(entry => entry.id === placeOpening.elements.room.value)
+        const select = placeOpening.elements.side
+        const previous = select.value
+        select.replaceChildren(...roomEdges(selectedRoom).map(({side}, index) => {
+          const option = this.root.ownerDocument.createElement('option')
+          option.value = side
+          option.textContent = sides.includes(side) ? label(side) : `Wall ${index + 1}`
+          return option
+        }))
+        if ([...select.options].some(option => option.value === previous)) select.value = previous
+      })
     }
     if (item) {
       command('Move furniture', position(item.x, item.y), 'Move',

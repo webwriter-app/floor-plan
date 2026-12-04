@@ -1,3 +1,7 @@
+import {needsRoomTiles, polygonRoom, remainingFloor, roomArea, roomContains, roomEdges, roomRings, roomsOverlap, roomTiles, translatedRoom} from "./room-geometry.js";
+
+export {roomArea, roomContains, roomEdges} from "./room-geometry.js";
+
 const footprints = {
   sofa: [2100, 900],
   armchair: [850, 850],
@@ -89,19 +93,13 @@ export function studioPlan() {
   return { rooms, items, openings };
 }
 
-const sides = ["top", "bottom", "left", "right"];
 const opposite = { top: "bottom", bottom: "top", left: "right", right: "left" };
 const overlap = (aStart, aEnd, bStart, bEnd) => Math.min(aEnd, bEnd) > Math.max(aStart, bStart);
 const endClearance = 100;
 const minimumRoom = 600;
 
 function edge(room, side) {
-  switch (side) {
-    case "top": return { axis: "h", line: room.y, start: room.x, end: room.x + room.w };
-    case "bottom": return { axis: "h", line: room.y + room.h, start: room.x, end: room.x + room.w };
-    case "left": return { axis: "v", line: room.x, start: room.y, end: room.y + room.h };
-    case "right": return { axis: "v", line: room.x + room.w, start: room.y, end: room.y + room.h };
-  }
+  return roomEdges(room).find(edge => edge.side === side);
 }
 
 function sameLine(a, b) {
@@ -111,8 +109,7 @@ function sameLine(a, b) {
 function wallsFor(rooms) {
   const lines = new Map();
   for (const room of rooms) {
-    for (const side of sides) {
-      const e = edge(room, side);
+    for (const e of roomEdges(room)) {
       const key = `${e.axis}:${e.line}`;
       const line = lines.get(key) ?? [];
       line.push(e);
@@ -134,19 +131,26 @@ function wallsFor(rooms) {
 
 function openingSpan(rooms, opening) {
   const room = rooms.find(r => r.id === opening.room);
-  if (!room || !sides.includes(opening.side)) throw new Error("Choose a room wall for the opening.");
-  const e = edge(room, opening.side);
+  const e = room && edge(room, opening.side);
+  if (!e) throw new Error("Choose a room wall for the opening.");
   const center = e.start + opening.offset;
   return { ...e, start: center - opening.width / 2, end: center + opening.width / 2 };
 }
 
 function hostsOpening(wall, span) {
-  return sameLine(wall, span) && wall.start + endClearance <= span.start && span.end <= wall.end - endClearance;
+  return wall && sameLine(wall, span) && wall.start + endClearance <= span.start && span.end <= wall.end - endClearance;
 }
 
 function dimensionsValid(shape) {
   return [shape.x, shape.y, shape.w, shape.h].every(Number.isSafeInteger) && shape.w > 0 && shape.h > 0 &&
     Number.isSafeInteger(shape.x + shape.w) && Number.isSafeInteger(shape.y + shape.h);
+}
+
+function validRoomRings(room) {
+  return room.rings.every(ring => ring.length >= 4 && ring.every(([x,y],i) => {
+    const [nextX,nextY] = ring[(i+1) % ring.length];
+    return Number.isSafeInteger(x) && Number.isSafeInteger(y) && (x === nextX) !== (y === nextY);
+  }));
 }
 
 function validate(plan, walls = wallsFor(plan.rooms)) {
@@ -169,9 +173,8 @@ function validate(plan, walls = wallsFor(plan.rooms)) {
     if (typeof room.label !== "string" || /[\u0000-\u0009\u000b-\u001f\u007f]/.test(room.label)) {
       throw new Error("The room name contains unsupported characters.");
     }
-    if (plan.rooms.slice(0, i).some(other =>
-      overlap(room.x, room.x + room.w, other.x, other.x + other.w) &&
-      overlap(room.y, room.y + room.h, other.y, other.y + other.h))) {
+    if (room.rings && (!validRoomRings(room) || roomArea(room) <= 0)) throw new Error("The room boundary must enclose a floor.");
+    if (plan.rooms.slice(0, i).some(other => roomsOverlap(room,other))) {
       throw new Error("Rooms cannot overlap.");
     }
   }
@@ -223,8 +226,32 @@ export function encodePlan(plan) {
     const style = wall.shared ? "partition thickness 100" : "exterior thickness 160";
     source.push(`  wall id=${wall.id} ${style} { ${point(wall.start)} ${point(wall.end)} }`);
   }
-  for (const { id, x, y, w, h, label, floor } of plan.rooms) {
-    source.push(`  room id=${id} at (${x},${y}) size ${w}x${h} label ${quoteLabel(label)} floor ${floor}`);
+  const points = ring => ring.map(([x,y]) => `(${x},${y})`).join(" ");
+  let tileIndex = 0;
+  const tilesByRoom = new Map();
+  const authoredIds = new Set([...plan.rooms,...plan.items,...plan.openings].map(entry => entry.id));
+  const rectangleStatement = ({id,x,y,w,h,label,floor}) =>
+    `  room id=${id} at (${x},${y}) size ${w}x${h} label ${quoteLabel(label)} floor ${floor}`;
+  for (const room of plan.rooms) {
+    const {id,label,floor,rings} = room;
+    if (needsRoomTiles(room)) {
+      source.push(`  # ww-room ${id} ${rings.map(points).join(" ; ")}`);
+      const tiles = [];
+      for (const [index,tile] of roomTiles(room).entries()) {
+        let tileId = id;
+        if (index) {
+          do { tileId = `ww_floor_${++tileIndex}`; } while (authoredIds.has(tileId));
+        }
+        const floorTile = {...tile,id:tileId,label:index ? "" : label,floor};
+        tiles.push(floorTile);
+        source.push(rectangleStatement(floorTile) + ` # ww-floor ${id}`);
+      }
+      tilesByRoom.set(id,tiles);
+    } else if (rings) {
+      source.push(`  room id=${id} polygon ${points(rings[0])} label ${quoteLabel(label)} floor ${floor}`);
+    } else {
+      source.push(rectangleStatement(room));
+    }
   }
   for (const opening of plan.openings) {
     const span = openingSpan(plan.rooms, opening);
@@ -234,7 +261,14 @@ export function encodePlan(plan) {
     const center = span.start - wall.start + width / 2;
     const { hinge, swing, slide } = opening;
     const hingeClause = hinge ? ` hinge ${hinge}` : "";
-    const implicitSwing = type === "door" && ["hinged", "double"].includes(kind) ? ` swing into ${room}` : "";
+    let implicitSwing = "";
+    if (!swing && type === "door" && ["hinged", "double"].includes(kind)) {
+      const midpoint = (span.start + span.end) / 2;
+      const target = tilesByRoom.get(room)?.find(tile => roomEdges(tile).some(boundary =>
+        boundary.facing === span.facing && sameLine(span,boundary) &&
+        boundary.start <= midpoint && midpoint <= boundary.end));
+      implicitSwing = ` swing into ${target?.id ?? room}`;
+    }
     const swingClause = swing ? ` swing ${swing}` : implicitSwing;
     const slideClause = slide ? ` slide ${slide}` : "";
     source.push(`  ${type} id=${id}${variant} on ${wall.id} at ${center} width ${width}${hingeClause}${swingClause}${slideClause} # ${room}.${side}`);
@@ -245,9 +279,14 @@ export function encodePlan(plan) {
   return [...source, "}", ""].join("\n");
 }
 
+const polygonStatement = /^room id=(\w+) polygon ((?:\(-?\d+,-?\d+\) )+)label "((?:[^"\\]|\\["\\n/!sS{}])*)" floor (\w+)$/;
+const roomOutline = /^# ww-room (\w+) (.+)$/;
+const floorTile = / # ww-floor (\w+)$/;
+const readRing = points => Array.from(points.matchAll(/\((-?\d+),(-?\d+)\)/g), ([,x,y]) => [+x,+y]);
+const readLabel = value => value.replace(/\\(["\\n/!sS{}])/g, (_, character) => character === "n" ? "\n" : character);
 const roomStatement = /^room id=(\w+) at \((-?\d+),(-?\d+)\) size (\d+)x(\d+) label "((?:[^"\\]|\\["\\n/!sS{}])*)" floor (\w+)$/;
 const planStatement = /^plan "((?:[^"\\]|\\["\\n/!sS{}])*)" \{( # explicit title)?$/;
-const openingStatement = /^(door|window|opening) id=(\w+)(?: (\w+))? on (wall_\d+) at (\d+(?:\.5)?) width (\d+)(?: hinge (left|right))?(?: swing (?:(in|out)|into \w+))?(?: slide (left|right))? # (\w+)\.(top|bottom|left|right)$/;
+const openingStatement = /^(door|window|opening) id=(\w+)(?: (\w+))? on (wall_\d+) at (\d+(?:\.5)?) width (\d+)(?: hinge (left|right))?(?: swing (?:(in|out)|into \w+))?(?: slide (left|right))? # (\w+)\.(top|bottom|left|right|edge_\d+)$/;
 const itemStatement = /^furniture id=(\w+) (\w+) at \((-?\d+),(-?\d+)\) size (\d+)x(\d+) rotate (\d+)$/;
 const normalizeSource = source => source.trim().split(/\r?\n/).map(line => line.trim());
 
@@ -256,15 +295,30 @@ export function decodePlan(source) {
   const header = lines[0]?.match(planStatement);
   if (!header) return null;
   const plan = { rooms: [], items: [], openings: [] };
-  const title = header[1].replace(/\\(["\\n/!sS{}])/g, (_, character) => character === "n" ? "\n" : character);
+  const title = readLabel(header[1]);
   if (title !== "Floor Plan" || header[2]) plan.title = title;
+  const outlines = new Map();
   for (const line of lines) {
-    const roomMatch = line.match(roomStatement);
+    const outline = line.match(roomOutline);
+    if (outline) outlines.set(outline[1],outline[2].split(" ; ").map(readRing));
+    const tile = line.match(floorTile)?.[1];
+    const roomMatch = line.replace(floorTile,"").match(roomStatement);
+    const polygon = line.match(polygonStatement);
     const itemMatch = line.match(itemStatement);
-    if (roomMatch) {
+    if (polygon) {
+      const [,id,points,label,floor] = polygon;
+      const rings = [readRing(points)];
+      if (rings[0].length < 4) return null;
+      plan.rooms.push(polygonRoom({id,label:readLabel(label),floor},rings));
+    } else if (roomMatch) {
       const [, id, x, y, w, h, label, floor] = roomMatch;
-      const decodedLabel = label.replace(/\\(["\\n/!sS{}])/g, (_, character) => character === "n" ? "\n" : character);
-      plan.rooms.push({ id, x: +x, y: +y, w: +w, h: +h, label: decodedLabel, floor });
+      const metadata = {id,label:readLabel(label),floor};
+      if (!tile) plan.rooms.push({...metadata,x:+x,y:+y,w:+w,h:+h});
+      else if (tile === id) {
+        const rings = outlines.get(id);
+        if (!rings?.length || rings.some(ring => ring.length < 4)) return null;
+        plan.rooms.push(polygonRoom(metadata,rings));
+      }
     } else if (itemMatch) {
       const [, id, kind, x, y, w, h, rotation] = itemMatch;
       plan.items.push({ id, kind, x: +x, y: +y, w: +w, h: +h, rotation: +rotation });
@@ -278,8 +332,9 @@ export function decodePlan(source) {
     const [, type, id, kind, wallId, center, width, hinge, swing, slide, roomId, side] = openingMatch;
     const wall = walls.find(candidate => candidate.id === wallId);
     const room = plan.rooms.find(candidate => candidate.id === roomId);
-    if (!wall || !room) return null;
-    const offset = wall.start + Number(center) - edge(room, side).start;
+    const roomEdge = room && edge(room,side);
+    if (!wall || !roomEdge) return null;
+    const offset = wall.start + Number(center) - roomEdge.start;
     const opening = { id, type, kind: kind ?? "opening", room: roomId, side, offset, width: +width };
     for (const [key, value] of Object.entries({ hinge, swing, slide })) {
       if (value) opening[key] = value;
@@ -316,11 +371,11 @@ export function fitOpening(plan, command) {
   const { type, kind = type, room: roomId, side, offset } = command;
   const room = plan.rooms.find(entry => entry.id === roomId);
   const preferredWidth = defaultWidth(type, kind);
-  if (!room || !sides.includes(side) || preferredWidth === undefined || !Number.isFinite(offset)) {
+  const roomEdge = room && edge(room, side);
+  if (!roomEdge || preferredWidth === undefined || !Number.isFinite(offset)) {
     throw new Error("Choose a room wall and an opening style.");
   }
 
-  const roomEdge = edge(room, side);
   const target = roomEdge.start + offset;
   const walls = wallsFor(plan.rooms).filter(wall => sameLine(wall, roomEdge) && wall.start <= target &&
     target <= wall.end && roomEdge.start <= wall.start && wall.end <= roomEdge.end);
@@ -384,33 +439,52 @@ function rotateItem(item) {
 
 function resizeRoom(plan, { id, side, value }) {
   const original = plan.rooms.find(room => room.id === id);
-  if (!original || !sides.includes(side) || !Number.isSafeInteger(value)) {
-    throw new Error("Choose a room wall to resize.");
-  }
+  const target = original && edge(original, side);
+  if (!target || !Number.isSafeInteger(value)) throw new Error("Choose a room wall to resize.");
+  if (value === target.line) return plan;
 
-  // A wall shared along part of its run also moves touching rooms on the opposite side.
-  const related = [{ room: original, side, edge: edge(original, side) }];
-  const moved = new Map([[id, side]]);
+  const moved = new Map();
+  const related = [];
+  const append = (room, edge) => {
+    const edges = moved.get(room.id) ?? new Map();
+    if (edges.has(edge.side)) return;
+    edges.set(edge.side,edge);
+    moved.set(room.id,edges);
+    related.push(edge);
+  };
+  append(original,target);
+  // A shared wall can border more than two room edges along its length.
   for (const current of related) {
     for (const room of plan.rooms) {
-      if (moved.has(room.id)) continue;
-      const neighborSide = opposite[current.side];
-      const neighbor = edge(room, neighborSide);
-      if (sameLine(current.edge, neighbor) && overlap(current.edge.start, current.edge.end, neighbor.start, neighbor.end)) {
-        related.push({ room, side: neighborSide, edge: neighbor });
-        moved.set(room.id, neighborSide);
+      for (const neighbor of roomEdges(room)) {
+        if (neighbor.facing === opposite[current.facing] && sameLine(current,neighbor) &&
+            overlap(current.start,current.end,neighbor.start,neighbor.end)) append(room,neighbor);
       }
     }
   }
 
   const rooms = plan.rooms.map(room => {
-    switch (moved.get(room.id)) {
-      case "top": return { ...room, y: value, h: room.y + room.h - value };
-      case "bottom": return { ...room, h: value - room.y };
-      case "left": return { ...room, x: value, w: room.x + room.w - value };
-      case "right": return { ...room, w: value - room.x };
-      default: return room;
+    const movedEdges = moved.get(room.id);
+    if (!movedEdges) return room;
+    const rings = roomRings(room).map(ring => ring.map(point => [...point]));
+    for (const {axis,ringIndex,index} of movedEdges.values()) {
+      const ring = rings[ringIndex];
+      const coordinate = axis === "h" ? 1 : 0;
+      ring[index][coordinate] = value;
+      ring[(index+1) % ring.length][coordinate] = value;
     }
+    const {rings:oldRings,...metadata} = room;
+    // Reversing an edge would fold the room back on itself.
+    const before = roomRings(room);
+    for (const [j,ring] of rings.entries()) for (const [i,point] of ring.entries()) {
+      const k = (i+1) % ring.length;
+      for (const axis of [0,1]) {
+        if (Math.sign(ring[k][axis]-point[axis]) !== Math.sign(before[j][k][axis]-before[j][i][axis])) {
+          throw new Error("The moved wall would cross another wall of this room.");
+        }
+      }
+    }
+    return polygonRoom(metadata,rings);
   });
 
   const openings = plan.openings.map(opening => {
@@ -420,25 +494,6 @@ function resizeRoom(plan, { id, side, value }) {
     return { ...opening, offset: opening.offset + before.start - after.start };
   });
   return { ...plan, rooms, openings };
-}
-
-// Keep the rectangular drawing model. Both cuts cover exactly the remaining
-// floor. Prefer fewer pieces, then the shorter length of new partitions.
-function remainingFloor(room, placed) {
-  const right = room.x + room.w, bottom = room.y + room.h;
-  const x = Math.max(room.x, placed.x), y = Math.max(room.y, placed.y);
-  const r = Math.min(right, placed.x + placed.w), b = Math.min(bottom, placed.y + placed.h);
-  if (x >= r || y >= b) return [room];
-  const rect = (x, y, r, b) => ({x, y, w:r-x, h:b-y});
-  const cuts = [
-    [rect(room.x,room.y,right,y), rect(room.x,b,right,bottom), rect(room.x,y,x,b), rect(r,y,right,b)],
-    [rect(room.x,room.y,x,bottom), rect(r,room.y,right,bottom), rect(x,room.y,r,y), rect(x,b,r,bottom)],
-  ].map(cut => cut.filter(piece => piece.w > 0 && piece.h > 0))
-    .filter(cut => cut.every(piece => piece.w >= minimumRoom && piece.h >= minimumRoom));
-  if (!cuts.length) throw new Error("This placement would leave a room narrower than 600 mm. Place it closer to the edge or leave more space.");
-  const perimeter = cut => cut.reduce((n, p) => n + p.w + p.h, 0);
-  cuts.sort((a,b) => a.length - b.length || perimeter(a) - perimeter(b));
-  return cuts[0].sort((a,b) => b.w*b.h - a.w*a.h || a.y-b.y || a.x-b.x);
 }
 
 function placeRoom(plan, placed, original = null) {
@@ -460,15 +515,18 @@ function placeRoom(plan, placed, original = null) {
   for (const room of plan.rooms) {
     if (room.id === id) { pieces.set(id,[placed]); continue; }
     const rest = remainingFloor(room, placed);
-    pieces.set(room.id, rest.map((shape,i) => shape === room ? room : i === 0 ? {...room, ...shape}
-      : {...room, ...shape, id:allocate(), label:`${room.label || 'Room'} ${i+1}`}));
+    if (rest.some(part => part.w < minimumRoom || part.h < minimumRoom)) {
+      throw new Error("This placement would leave a room narrower than 600 mm. Place it closer to the edge or leave more space.");
+    }
+    pieces.set(room.id, rest.map((part,i) => i === 0 ? part
+      : {...part, id:allocate(), label:`${room.label || 'Room'} ${i+1}`}));
   }
   const rooms = [...pieces.values()].flat();
   if (!original) rooms.push(placed);
   const dx = original ? x-original.x : 0, dy = original ? y-original.y : 0;
   const items = !original ? plan.items : plan.items.map(item => {
     const cx = item.x + item.w/2, cy = item.y + item.h/2;
-    return original.x <= cx && cx < original.x+original.w && original.y <= cy && cy < original.y+original.h
+    return roomContains(original,{x:cx,y:cy})
       ? {...item, x:item.x+dx, y:item.y+dy} : item;
   });
 
@@ -485,17 +543,15 @@ function placeRoom(plan, placed, original = null) {
     // Keep an intact fitting at its intended position. A cut through the
     // fitting, or removal of its wall, removes it together with that wall.
     if (!walls.some(wall => hostsOpening(wall,span))) continue;
-    const side = opening.side;
-    const heirs = pieces.get(opening.room);
-    let owner = heirs.find(room => hostsOpening(edge(room,side),span));
-    if (!owner) owner = rooms.find(room => hostsOpening(edge(room,side),span));
-    const newSide = owner ? side : opposite[side];
-    if (!owner) owner = rooms.find(room => hostsOpening(edge(room,newSide),span));
+    const facing = edge(plan.rooms.find(room => room.id === opening.room),opening.side).facing;
+    const onWall = (candidates, direction) => candidates.flatMap(room =>
+      roomEdges(room).filter(edge => edge.facing === direction && hostsOpening(edge,span)).map(edge => ({room,edge})))[0];
+    const owner = onWall(pieces.get(opening.room),facing) ?? onWall(rooms,facing) ?? onWall(rooms,opposite[facing]);
     if (!owner) continue;
-    const next = {...opening, room:owner.id, side:newSide,
-      offset:(span.start + span.end)/2 - edge(owner,newSide).start};
+    const next = {...opening, room:owner.room.id, side:owner.edge.side,
+      offset:(span.start + span.end)/2 - owner.edge.start};
     // A fitted door stays on its original swing side if its owner changes sides.
-    if (side !== newSide && openingOptions(opening.type,opening.kind).includes('swing')) {
+    if (facing !== owner.edge.facing && openingOptions(opening.type,opening.kind).includes('swing')) {
       next.swing = opening.swing === 'out' ? 'in' : 'out';
     }
     openings.push(next);
@@ -519,7 +575,7 @@ export function applyEdit(plan, command) {
     case "moveRoom": {
       const original = plan.rooms.find(room => room.id === id);
       if (!original) throw new Error("This room no longer exists.");
-      updated = placeRoom(plan, {...original, x, y}, original);
+      updated = placeRoom(plan, translatedRoom(original,x,y), original);
       break;
     }
     case "rename":
@@ -562,4 +618,20 @@ export function applyEdit(plan, command) {
       throw new Error("Unknown floor plan edit.");
   }
   return validate(updated);
+}
+
+// The renderer's floor tiles for an enclosed hole carry separate area stamps.
+// Present one label and the area of the whole authored room in the SVG.
+export function correctRoomAreas(svg, plan) {
+  if (!plan?.rooms.some(needsRoomTiles)) return;
+  const rooms = new Map(plan.rooms.map(room => [room.id,room]));
+  const areas = new Map();
+  for (const text of svg.querySelectorAll('text[data-arch-kind="room"]')) {
+    const id = text.dataset.archId;
+    if (id.startsWith("ww_floor_") && !rooms.has(id)) text.remove();
+    else if (rooms.has(id) && needsRoomTiles(rooms.get(id))) areas.set(id,text);
+  }
+  for (const [id,text] of areas) {
+    text.textContent = `${(roomArea(rooms.get(id))/1e6).toFixed(1)} m²`;
+  }
 }

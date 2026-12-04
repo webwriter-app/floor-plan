@@ -3,13 +3,13 @@ const svgNamespace = 'http://www.w3.org/2000/svg'
 const directChildren = node => [...node.children]
 
 // The renderer emits anonymous page decorations after its named architectural layers.
-function isNorthLegend(node) {
+export function isNorthLegend(node) {
   const [arrow,word] = node.children
   return node.childElementCount === 2 && arrow?.localName === 'polygon' &&
     /^rotate\(/.test(arrow.getAttribute('transform')) && word?.localName === 'text'
 }
 
-function isScaleLegend(node) {
+export function isScaleLegend(node) {
   const [dark,light,zero,distance] = node.children
   return node.childElementCount === 4 && dark?.localName === 'rect' && light?.localName === 'rect' &&
     light.getAttribute('fill') === 'none' && zero?.localName === 'text' && zero.textContent.trim() === '0' &&

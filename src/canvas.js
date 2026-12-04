@@ -1,9 +1,8 @@
-import { applyEdit, fitOpening, itemSize } from './model.js';
+import { applyEdit, fitOpening, itemSize, roomEdges, roomContains } from './model.js';
 import { dragThreshold } from './viewport.js';
 import { furniturePreview } from './furniture-preview.js';
 
 const svgNamespace = "http://www.w3.org/2000/svg";
-const sides = ["top", "right", "bottom", "left"];
 const grid = 100;
 const snap = (value) => Math.round(value / grid) * grid;
 
@@ -82,6 +81,10 @@ function rectangle(start, end) {
 }
 
 function wall(room, side) {
+  const polygonEdge = roomEdges(room).find(edge => edge.side === side);
+  if (polygonEdge) return {x: polygonEdge.axis === 'v' ? polygonEdge.line : polygonEdge.start,
+    y: polygonEdge.axis === 'h' ? polygonEdge.line : polygonEdge.start,
+    horizontal: polygonEdge.axis === 'h', length: polygonEdge.end - polygonEdge.start, ...polygonEdge};
   const horizontal = side === "top" || side === "bottom";
   const x = room.x + (side === "right" ? room.w : 0);
   const y = room.y + (side === "bottom" ? room.h : 0);
@@ -90,6 +93,10 @@ function wall(room, side) {
 
 function wallLine(room, side, offset = 0, width) {
   const edge = wall(room, side);
+  if (edge.axis) {
+    const a = edge.start + offset, b = a + (width ?? edge.length);
+    return edge.axis === 'h' ? {x1:a,y1:edge.line,x2:b,y2:edge.line} : {x1:edge.line,y1:a,x2:edge.line,y2:b};
+  }
   const start = edge.horizontal ? {x: edge.x + offset, y: edge.y} : {x: edge.x, y: edge.y + offset};
   const length = width ?? edge.length;
   return {x1: start.x, y1: start.y, x2: start.x + (edge.horizontal ? length : 0), y2: start.y + (edge.horizontal ? 0 : length)};
@@ -106,6 +113,10 @@ function resized(room, side, value) {
 
 function includesPoint(rect, point) {
   return point.x >= rect.x && point.x <= rect.x + rect.w && point.y >= rect.y && point.y <= rect.y + rect.h;
+}
+
+function roomPath(room) {
+  return room.rings?.length ? room.rings.map(ring => `M${ring.map(([x,y])=>`${x},${y}`).join('L')}Z`).join('') : null;
 }
 
 export class PlanCanvas {
@@ -225,7 +236,7 @@ export class PlanCanvas {
   roomAt(event, point) {
     const id = this.annotatedId(event);
     return this.plan.rooms.find((room) => room.id === id) ??
-      (point && this.plan.rooms.findLast((room) => includesPoint(room, point)));
+      (point && this.plan.rooms.findLast((room) => roomContains(room, point)));
   }
 
   wallAt(point, pointerType) {
@@ -235,8 +246,8 @@ export class PlanCanvas {
     const scaleY = Math.hypot(matrix.c, matrix.d);
     let closest = null;
     for (const room of this.plan.rooms) {
-      for (const side of sides) {
-        const edge = wall(room, side);
+      for (const side of roomEdges(room)) {
+        const edge = wall(room, side.side);
         const along = edge.horizontal ? point.x - edge.x : point.y - edge.y;
         const across = edge.horizontal ? point.y - edge.y : point.x - edge.x;
         const scaleAcross = edge.horizontal ? scaleY : scaleX;
@@ -247,7 +258,7 @@ export class PlanCanvas {
         const tolerance = 80 * scaleAcross + (pointerType === "touch" ? 6 : 2);
         if (distance > tolerance || (closest && (distance > closest.distance ||
           (distance === closest.distance && room.id !== this.selection)))) continue;
-        closest = {room, side, distance, offset: Math.max(0, Math.min(edge.length, snap(along)))};
+        closest = {room, side: side.side, distance, offset: Math.max(0, Math.min(edge.length, snap(along)))};
       }
     }
     return closest;
@@ -530,11 +541,14 @@ export class PlanCanvas {
     if (!layer || !this.selection || this.tool !== "select") return;
     const room = this.plan.rooms.find((candidate) => candidate.id === this.selection);
     if (room) {
-      this.drawBounds(layer, room);
+      const footprint = roomPath(room);
+      if (footprint) layer.append(svgElement(this.document, 'path', {d: footprint, 'fill-rule':'evenodd', class:'plan-canvas-outline'}));
+      else this.drawBounds(layer, room);
       const matrix = this.svg.getScreenCTM();
       const scaleX = matrix ? Math.hypot(matrix.a, matrix.b) : 0;
       const scaleY = matrix ? Math.hypot(matrix.c, matrix.d) : 0;
-      for (const side of sides) {
+      for (const edgeData of roomEdges(room)) {
+        const side = edgeData.side;
         const edge = wall(room, side);
         const cursor = edge.horizontal ? "plan-canvas-wall-y" : "plan-canvas-wall-x";
         const handle = {"data-plan-room": room.id, "data-plan-side": side};
@@ -596,27 +610,34 @@ export class PlanCanvas {
   previewAt(point, gesture) {
     const command = this.commandAt(point, gesture);
     if (!command || !this.preview) { this.clearPreview(); return; }
-    if (command.action === "room" || command.action === "moveRoom") {
+    if (command.action === "room" || command.action === "moveRoom" || command.action === "resize") {
       let updated;
       try {
         updated = applyEdit(this.plan, command);
       } catch {
-        const bounds = command.action === "room" ? command : {...gesture.room, x:command.x, y:command.y};
+        const bounds = command.action === "room" ? command : command.action === 'resize'
+          ? resized(gesture.room, command.side, command.value) : {...gesture.room, x:command.x, y:command.y};
         this.preview.replaceChildren();
-        this.drawBounds(this.preview, bounds, "plan-canvas-outline plan-canvas-draft");
+        const path = roomPath(bounds);
+        if (path) this.preview.append(svgElement(this.document, 'path', {d:path,'fill-rule':'evenodd',class:'plan-canvas-outline plan-canvas-draft'}));
+        else this.drawBounds(this.preview, bounds, "plan-canvas-outline plan-canvas-draft");
         this.preview.firstElementChild?.setAttribute("data-invalid", "");
         this.measurement(command.action === "room"
-          ? `${bounds.w} × ${bounds.h} mm` : `${command.x} mm, ${command.y} mm`);
+          ? `${bounds.w} × ${bounds.h} mm` : command.action === 'resize'
+            ? `${command.value} mm` : `${command.x} mm, ${command.y} mm`);
         return;
       }
       this.preview.replaceChildren();
       for (const room of updated.rooms) {
         const before = this.plan.rooms.find(candidate => candidate.id === room.id);
-        if (before && before.x === room.x && before.y === room.y && before.w === room.w && before.h === room.h) continue;
-        this.drawBounds(this.preview, room, "plan-canvas-outline plan-canvas-draft");
+        if (before === room) continue;
+        const path = roomPath(room);
+        if (path) this.preview.append(svgElement(this.document, 'path', {d:path,'fill-rule':'evenodd',class:'plan-canvas-outline plan-canvas-draft'}));
+        else this.drawBounds(this.preview, room, "plan-canvas-outline plan-canvas-draft");
       }
       this.measurement(command.action === "room"
-        ? `${command.w} × ${command.h} mm` : `${command.x} mm, ${command.y} mm`);
+        ? `${command.w} × ${command.h} mm` : command.action === 'resize'
+          ? `${command.value} mm` : `${command.x} mm, ${command.y} mm`);
       return;
     }
     const bounds = command.action === "resize" ? resized(gesture.room, command.side, command.value)
@@ -635,7 +656,9 @@ export class PlanCanvas {
       group.setAttribute("transform", `translate(${command.x-(item?.x ?? 0)} ${command.y-(item?.y ?? 0)})`);
     } else {
       this.preview.replaceChildren();
-      this.drawBounds(this.preview, bounds, "plan-canvas-outline plan-canvas-draft");
+      const path = roomPath(bounds);
+      if (path) this.preview.append(svgElement(this.document, 'path', {d:path,'fill-rule':'evenodd',class:'plan-canvas-outline plan-canvas-draft'}));
+      else this.drawBounds(this.preview, bounds, "plan-canvas-outline plan-canvas-draft");
     }
     const measurement = command.action === "move"
       ? `${bounds.x} mm, ${bounds.y} mm`

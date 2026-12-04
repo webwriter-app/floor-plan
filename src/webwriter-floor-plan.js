@@ -1,5 +1,5 @@
 import { compile } from '@chanmeng666/archlang'
-import { applyEdit, decodePlan, defaultPlan, encodePlan } from './model.js'
+import { applyEdit, correctRoomAreas, decodePlan, defaultPlan, encodePlan } from './model.js'
 import { PlanCanvas, canvasStyles } from './canvas.js'
 import { Controls } from './controls.js'
 import { Viewport } from './viewport.js'
@@ -13,7 +13,7 @@ import styles from './styles.css'
 const type = 'text/x-archlang'
 const starter = encodePlan(defaultPlan())
 const objects = plan => [...plan.rooms, ...plan.items, ...plan.openings]
-const options = editable => ({annotate: editable, accessible: true})
+const options = {annotate: true, accessible: true}
 
 // The block belongs to the authored document. Other inert blocks and editor-owned children coexist with it.
 function snapshot(host) {
@@ -186,7 +186,7 @@ export class WebwriterFloorPlan extends HTMLElement {
     if (!this.problem) {
       try {
         this.plan = decodePlan(this.source)
-        this.compiled = compile(this.source, options(Boolean(editable && this.plan)))
+        this.compiled = compile(this.source, options)
         if (!this.compiled.svg) throw Error()
         if (!this.plan && editable) this.problem = 'This drawing uses features that can be viewed here but cannot be edited visually.'
       } catch {
@@ -208,6 +208,7 @@ export class WebwriterFloorPlan extends HTMLElement {
   showPage(reset = false, keepView = false) {
     const source = this.compiled?.pages?.[this.levelIndex]?.svg || this.compiled?.svg
     const svg = source && sanitizeSvg(source, {doc:this.ownerDocument, parser:new DOMParser()})
+    if (svg) correctRoomAreas(svg,this.plan)
     this.svg = svg || null
     this.controls.drawing.replaceChildren(...(svg ? [svg] : []))
     const empty = this.plan && !this.plan.rooms.length && !this.plan.items.length
@@ -245,7 +246,7 @@ export class WebwriterFloorPlan extends HTMLElement {
       const source = encodePlan(updated)
       if (source === this.source) return true
       if (/<(?:\/script|script|!--)/i.test(source)) throw Error('This label cannot be saved in the document.')
-      const result = compile(source, options(true))
+      const result = compile(source, options)
       if (result.errors.length || !result.svg) throw Error('These measurements cannot be drawn. The plan was left unchanged.')
       const block = live.block || this.ownerDocument.createElement('script')
       if (!live.block) block.type = type

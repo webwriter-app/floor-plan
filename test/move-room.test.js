@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { applyEdit, decodePlan, encodePlan } from "../src/model.js";
+import { compile } from "@chanmeng666/archlang";
+import { adaptPlan } from "@chanmeng666/archlang-3d";
+import { applyEdit, decodePlan, encodePlan, roomArea, roomContains, roomEdges } from "../src/model.js";
 
 const empty = { rooms: [], items: [], openings: [] };
 const room = (id, x, y, w, h, label, floor = "timber") => ({ id, x, y, w, h, label, floor });
@@ -128,23 +130,69 @@ test("moves that leave a sub-600 mm room sliver are rejected without changing th
   assert.deepEqual(plan, before);
 });
 
-test("a partial corner move leaves non-intersecting L-shaped pieces with the expected union area", () => {
+test("a partial corner move keeps one L-shaped remainder without an extra wall", () => {
   const plan = {
     rooms: [room("moving", 0, 0, 2000, 2000, "Moving", "timber"), room("target", 2000, 0, 5000, 4000, "Target", "tile")],
     items: [], openings: [],
   };
   const next = moved(plan, "moving", 5000, 3000);
-  const movedRoom = next.rooms.find(({ id }) => id === "moving");
-  const remainder = next.rooms.filter(({ id }) => id !== "moving");
-  assert.equal(remainder.length, 2);
-  assert.deepEqual(remainder.map(({ x, y, w, h }) => [x, y, w, h]), [[2000, 0, 5000, 3000], [2000, 3000, 3000, 1000]]);
-  for (let i = 0; i < next.rooms.length; i++) {
-    for (let j = i + 1; j < next.rooms.length; j++) assert.equal(intersectionArea(next.rooms[i], next.rooms[j]), 0);
-  }
-  const overlap = intersectionArea(room("target", 2000, 0, 5000, 4000, "Target"), movedRoom);
-  const expectedUnion = 5000 * 4000 + movedRoom.w * movedRoom.h - overlap;
-  assert.equal(next.rooms.reduce((area, shape) => area + shape.w * shape.h, 0), expectedUnion);
+  assert.equal(next.rooms.length,2);
+  const target = next.rooms.find(({id}) => id === "target");
+  assert.equal(target.label,"Target");
+  assert.equal(target.floor,"tile");
+  assert.equal(roomArea(target),18_000_000);
+  assert.equal(roomContains(target,{x:3000,y:3500}),true);
+  assert.equal(roomContains(target,{x:6000,y:3500}),false);
+  assert.equal(roomEdges(target).length,6);
+  assert.deepEqual(compile(encodePlan(next)).errors,[]);
   roundTrip(next);
+});
+
+test("rooms enclosed by another leave one editable room with a hole", () => {
+  let plan = {rooms:[room("target", 0, 0, 6000, 6000, "Office", "tile")], items:[], openings:[]};
+  plan = applyEdit(plan,{action:"room",x:2000,y:2000,w:2000,h:2000});
+  assert.equal(plan.rooms.length,2);
+  const target = plan.rooms[0];
+  assert.equal(target.rings.length,2);
+  assert.equal(roomArea(target),32_000_000);
+  assert.equal(roomContains(target,{x:3000,y:3000}),false);
+  assert.equal(roomContains(target,{x:4500,y:3000}),true);
+  roundTrip(plan);
+  const source = encodePlan(plan);
+  assert.equal(source.match(/  wall id=/g).length,8);
+  assert.deepEqual(compile(source).errors,[]);
+  assert.equal(adaptPlan(source).ok,true);
+
+  const edge = roomEdges(target).find(e => e.axis === "v" && e.line === 2000);
+  plan = applyEdit(plan,{action:"opening",type:"door",kind:"hinged",room:target.id,side:edge.side,offset:1000});
+  roundTrip(plan);
+  assert.equal(compile(encodePlan(plan)).diagnostics.some(issue=>issue.code === "W_SWING_ROOM_NOT_ADJACENT"),false);
+  plan = applyEdit(plan,{action:"resize",id:target.id,side:edge.side,value:1500});
+  assert.equal(plan.rooms[1].x,1500,"The inner room shares the moved wall");
+  assert.equal(roomArea(plan.rooms[0]),31_000_000);
+  roundTrip(plan);
+  assert.deepEqual(compile(encodePlan(plan)).errors,[]);
+});
+
+test("a narrow connection still belongs to one room until the next cut fully crosses it", () => {
+  const plan = {rooms:[room("target",0,0,5000,4000,"Target")],items:[],openings:[]};
+  const connected = applyEdit(plan,{action:"room",x:2000,y:0,w:1000,h:3800});
+  assert.equal(connected.rooms.length,2);
+  assert.equal(roomContains(connected.rooms[0],{x:2500,y:3900}),true);
+  const separated = applyEdit(connected,{action:"room",x:2100,y:3800,w:800,h:1000});
+  assert.equal(separated.rooms.length,4);
+  assert.equal(roomArea(separated.rooms.find(r=>r.id==="target"))+
+    roomArea(separated.rooms.find(r=>r.label==="Target 2")),16_040_000);
+  roundTrip(separated);
+});
+
+test("moving an L-shaped room carries only the furniture on its floor", () => {
+  const base = {rooms:[room("target",0,0,6000,6000,"Target")],items:[item("inside",300,300),item("notch",4700,4700)],openings:[]};
+  const cut = applyEdit(base,{action:"room",x:4000,y:4000,w:3000,h:3000});
+  const result = moved(cut,"target",-6000,-6000);
+  assert.equal(roomArea(result.rooms[0]),32_000_000);
+  assert.deepEqual(result.items,[item("inside",-5700,-5700),item("notch",4700,4700)]);
+  roundTrip(result);
 });
 
 test("moving a room shifts its exterior openings and keeps a neighbour's surviving opening attached", () => {
