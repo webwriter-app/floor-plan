@@ -1,0 +1,38 @@
+<webwriter-floor-plan><script type="text/x-archlang">plan "Studio Office" {
+  units mm
+  grid 1
+  theme rendered
+  dims auto overall
+  wall id=wall_1 exterior thickness 160 { (0,0) (5600,0) }
+  wall id=wall_2 exterior thickness 160 { (5600,0) (9200,0) }
+  wall id=wall_3 partition thickness 100 { (0,4700) (3600,4700) }
+  wall id=wall_4 partition thickness 100 { (3600,4700) (5600,4700) }
+  wall id=wall_5 partition thickness 100 { (5600,4700) (9200,4700) }
+  wall id=wall_6 exterior thickness 160 { (0,0) (0,4700) }
+  wall id=wall_7 exterior thickness 160 { (0,4700) (0,7700) }
+  wall id=wall_8 partition thickness 100 { (5600,0) (5600,4700) }
+  wall id=wall_9 exterior thickness 160 { (9200,0) (9200,4700) }
+  wall id=wall_10 exterior thickness 160 { (9200,4700) (9200,7700) }
+  wall id=wall_11 exterior thickness 160 { (0,7700) (3600,7700) }
+  wall id=wall_12 exterior thickness 160 { (3600,7700) (9200,7700) }
+  wall id=wall_13 partition thickness 100 { (3600,4700) (3600,7700) }
+  room id=open at (0,0) size 5600x4700 label "Open Office" floor carpeting
+  room id=meeting at (5600,0) size 3600x4700 label "Meeting Room" floor timber
+  room id=reception at (0,4700) size 3600x3000 label "Reception" floor stone
+  room id=break at (3600,4700) size 5600x3000 label "Breakout Room" floor tile
+  door id=entry double on wall_11 at 1800 width 1600 swing in # reception.bottom
+  door id=open_meeting glazed_sliding on wall_8 at 2350 width 1800 # open.right
+  door id=open_reception hinged on wall_3 at 2850 width 900 swing in # open.bottom
+  door id=meeting_break sliding on wall_5 at 2700 width 1400 # meeting.bottom
+  window id=window1 fixed on wall_1 at 2600 width 2000 # open.top
+  window id=window2 tilt_turn on wall_2 at 1800 width 1000 hinge right # meeting.top
+  window id=window3 casement on wall_7 at 1600 width 1400 # reception.left
+  window id=window4 sliding on wall_12 at 2700 width 1800 # break.bottom
+  door id=reception_break hinged on wall_13 at 1500 width 900 swing in # break.left
+  furniture id=desk1 desk at (600,600) size 1200x600 rotate 0
+  furniture id=desk2 desk at (2500,600) size 1200x600 rotate 0
+  furniture id=desk3 desk at (600,2400) size 1200x600 rotate 0
+  furniture id=desk4 desk at (2500,2400) size 1200x600 rotate 0
+  furniture id=table table at (6500,1800) size 1400x800 rotate 0
+}
+</script></webwriter-floor-plan>

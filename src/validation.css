@@ -1,0 +1,135 @@
+.plan-status {
+  position: absolute;
+  inset-inline-start: 8px;
+  inset-block-end: 8px;
+  z-index: 5;
+}
+
+.floor-shell .plan-status-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-inline-size: 34px;
+  min-block-size: 34px;
+  padding: 3px 7px;
+  border-color: var(--line);
+  border-radius: 999px;
+  color: var(--quiet);
+  background: var(--surface);
+  box-shadow: 0 1px 5px rgb(0 0 0 / .2);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.plan-status-trigger[data-state='warning'] {
+  border-color: color-mix(in srgb, var(--ww-warning, #aa7100) 55%, var(--surface));
+  color: var(--ww-warning, #875400);
+}
+
+.plan-status-symbol {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 18px;
+  block-size: 18px;
+  font-size: 16px;
+  line-height: 1;
+}
+
+.plan-status-count:empty { display: none; }
+
+.plan-status-popover {
+  position: fixed;
+  inset: auto;
+  inset-inline-start: var(--plan-status-left, 8px);
+  inset-block-end: var(--plan-status-bottom, 48px);
+  inline-size: max-content;
+  max-inline-size: var(--plan-status-width, calc(100vw - 16px));
+  max-block-size: var(--plan-status-height, 40vh);
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--sl-border-radius-medium, 6px);
+  color: var(--ink);
+  background: var(--surface);
+  box-shadow: 0 4px 16px rgb(0 0 0 / .2);
+  font: inherit;
+  font-size: 13px;
+  z-index: 6;
+}
+
+.plan-status-popover:popover-open {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+@supports (position-area: block-start) {
+  .plan-status-popover {
+    inset: auto;
+    margin: 0;
+    position-area: block-start span-inline-end;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+  }
+}
+
+.plan-status-heading {
+  margin: 0;
+  padding: 8px 11px;
+  border-block-end: 1px solid var(--line);
+  font: inherit;
+  font-weight: 700;
+}
+
+.plan-status-list {
+  min-inline-size: 0;
+  min-block-size: 0;
+  max-block-size: inherit;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+
+.plan-status-item,
+.plan-status-empty {
+  display: grid;
+  gap: 3px;
+  padding: 8px 11px;
+  overflow-wrap: anywhere;
+}
+
+.plan-status-item + .plan-status-item,
+.plan-status-empty + .plan-status-item {
+  border-block-start: 1px solid var(--line);
+}
+
+.plan-status-severity {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+.plan-status-item-error .plan-status-severity { color: var(--ww-danger, #a32218); }
+.plan-status-item-warning .plan-status-severity { color: var(--ww-warning, #875400); }
+.plan-status-detail {
+  color: var(--quiet);
+  font-size: 11px;
+}
+
+@media (forced-colors: active) {
+  .floor-shell .plan-status-trigger,
+  .plan-status-popover {
+    forced-color-adjust: auto;
+    border-color: ButtonText;
+    color: ButtonText;
+    background: Canvas;
+  }
+  .plan-status-trigger[data-state='warning'] { color: ButtonText; }
+}
+
+@media print {
+  .plan-status { display: none; }
+}

@@ -1,0 +1,287 @@
+{
+  "schemaVersion": "1.0.0",
+  "readme": "",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/webwriter-floor-plan.js",
+      "declarations": [
+        {
+          "kind": "class",
+          "description": "Draw, furnish, and print a measured floor plan. One direct inert script of type\n`text/x-archlang` holds the authored drawing.",
+          "name": "WebwriterFloorPlan",
+          "members": [
+            {
+              "kind": "field",
+              "name": "optionGroups",
+              "type": {
+                "text": "object"
+              },
+              "static": true,
+              "default": "{editing: {label:localizedLabel('editing')}, view: {label:localizedLabel('view')}}"
+            },
+            {
+              "kind": "field",
+              "name": "options",
+              "type": {
+                "text": "object"
+              },
+              "static": true,
+              "default": "{ allowAddRoom: {type:Boolean, inverted:true, attribute:'no-add-room', group:'editing', label:localizedLabel('allowRoom')}, allowAddFurniture: {type:Boolean, inverted:true, attribute:'no-add-furniture', group:'editing', label:localizedLabel('allowFurniture')}, allow3D: {type:Boolean, inverted:true, attribute:'no-3d', group:'view', label:localizedLabel('allow3D')}, showIssues: {type:Boolean, inverted:true, attribute:'no-issues', group:'view', label:localizedLabel('showIssues')}, showGrid: {type:Boolean, inverted:true, attribute:'no-grid', group:'view', label:localizedLabel('showGrid')}, gridScale: {type:Number, control:'input', attribute:'grid-scale', group:'view', label:localizedLabel('gridSize'), unit:'m', min:0.001, step:0.001} }"
+            },
+            {
+              "kind": "field",
+              "name": "allowAddRoom",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "allowAddFurniture",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "allow3D",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "showIssues",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "showGrid",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "gridScale",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "selectionStates",
+              "description": "WebWriter maintains the widget’s element and capture selection states here.",
+              "readonly": true
+            },
+            {
+              "kind": "method",
+              "name": "focus",
+              "parameters": [
+                {
+                  "name": "options"
+                }
+              ]
+            },
+            {
+              "kind": "method",
+              "name": "canAdd",
+              "parameters": [
+                {
+                  "name": "action"
+                }
+              ]
+            },
+            {
+              "kind": "method",
+              "name": "syncSettings"
+            },
+            {
+              "kind": "method",
+              "name": "refresh",
+              "parameters": [
+                {
+                  "name": "force",
+                  "default": "false"
+                },
+                {
+                  "name": "keepView",
+                  "default": "false"
+                }
+              ]
+            },
+            {
+              "kind": "method",
+              "name": "updateLevels"
+            },
+            {
+              "kind": "method",
+              "name": "showPage",
+              "parameters": [
+                {
+                  "name": "reset",
+                  "default": "false"
+                },
+                {
+                  "name": "keepView",
+                  "default": "false"
+                }
+              ]
+            },
+            {
+              "kind": "method",
+              "name": "updateControls"
+            },
+            {
+              "kind": "method",
+              "name": "inspect",
+              "parameters": [
+                {
+                  "name": "id"
+                },
+                {
+                  "name": "anchor"
+                }
+              ]
+            },
+            {
+              "kind": "method",
+              "name": "commit",
+              "parameters": [
+                {
+                  "name": "command"
+                }
+              ]
+            },
+            {
+              "kind": "field",
+              "name": "internals"
+            },
+            {
+              "kind": "field",
+              "name": "textContent"
+            },
+            {
+              "kind": "field",
+              "name": "selection",
+              "type": {
+                "text": "null"
+              },
+              "default": "null"
+            },
+            {
+              "kind": "field",
+              "name": "tool",
+              "type": {
+                "text": "string"
+              },
+              "default": "'select'"
+            },
+            {
+              "kind": "field",
+              "name": "language",
+              "default": "new PlanLanguage()"
+            },
+            {
+              "kind": "field",
+              "name": "controls",
+              "default": "new Controls(root, { tool: (name, kind) => { if (!this.isContentEditable || !this.plan || !this.canAdd(name)) return this.controls.closeInspector() this.viewport.endDrag() this.tool = name this.kind = kind this.controls.notify('') this.updateControls() }, select: id => { if (!this.isContentEditable || !this.plan) return this.selection = objects(this.plan).some(el => el.id === id) ? id : null this.updateControls() }, commit: command => this.commit(command) }, this.language)"
+            },
+            {
+              "kind": "field",
+              "name": "viewport",
+              "default": "new Viewport(this.controls.container, pointer => { this.canvas?.cancel() this.updateControls() if (pointer && this.tool === 'item') { const point = this.canvas?.worldPoint(pointer) if (point) this.canvas.previewAt(point, {action:'item'}) } }, index => { this.levelIndex = index this.showPage(true) this.updateControls() }, this.language)"
+            },
+            {
+              "kind": "field",
+              "name": "views",
+              "default": "new ViewMode(this.controls.shell, () => { this.tool = 'select' this.kind = undefined this.canvas?.cancel() this.viewport.endDrag() this.controls.closeInspector() this.controls.notify('') this.updateControls() }, this.language)"
+            },
+            {
+              "kind": "field",
+              "name": "status",
+              "default": "new PlanStatus(this.views.stage.parentElement,this.language)"
+            },
+            {
+              "kind": "field",
+              "name": "printPlan",
+              "default": "new PrintPlan(this)"
+            }
+          ],
+          "events": [
+            {
+              "name": "ww-transactionstart",
+              "type": {
+                "text": "Event"
+              }
+            },
+            {
+              "name": "ww-transactionend",
+              "type": {
+                "text": "Event"
+              }
+            }
+          ],
+          "attributes": [
+            {
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Disable adding rooms. Existing rooms remain editable.",
+              "name": "no-add-room"
+            },
+            {
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Disable adding furniture. Existing items remain editable.",
+              "name": "no-add-furniture"
+            },
+            {
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Disable the 3D view.",
+              "name": "no-3d"
+            },
+            {
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Hide plan diagnostics.",
+              "name": "no-issues"
+            },
+            {
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Hide the drawing grid and its size key.",
+              "name": "no-grid"
+            },
+            {
+              "type": {
+                "text": "number"
+              },
+              "description": "Side length of a grid square in metres. Defaults to 1.",
+              "name": "grid-scale"
+            }
+          ],
+          "superclass": {
+            "name": "HTMLElement"
+          },
+          "tagName": "webwriter-floor-plan",
+          "customElement": true
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "WebwriterFloorPlan",
+          "declaration": {
+            "name": "WebwriterFloorPlan",
+            "module": "src/webwriter-floor-plan.js"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "webwriter-floor-plan",
+          "declaration": {
+            "name": "WebwriterFloorPlan",
+            "module": "src/webwriter-floor-plan.js"
+          }
+        }
+      ]
+    }
+  ]
+}
