@@ -1128,7 +1128,7 @@
     "moveWall": "Mover pared",
     "placeOpening": "Colocar abertura",
     "room": "Habitación",
-    "numberedRoom": "Habitación {number}",
+    "numberedRoom": "Estancia {number}",
     "offset": "Centro a lo largo de la pared (m)",
     "addOpening": "Añadir abertura",
     "moveFurniture": "Mover mueble",

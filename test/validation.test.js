@@ -3,6 +3,8 @@ import test from 'node:test'
 import { compile } from '@chanmeng666/archlang'
 import { applyEdit, defaultPlan, studioPlan, encodePlan } from '../src/model.js'
 import { collectPlanDiagnostics } from '../src/validation.js'
+import { PlanLanguage } from '../src/localization.js'
+import catalogs from '../src/catalogs.json' with { type: 'json' }
 
 test('both a new blank plan and the furnished studio report a valid status', () => {
   for (const plan of [defaultPlan(), studioPlan()]) {
@@ -41,4 +43,19 @@ test('the floor tiles of one enclosing room do not produce separate room or miss
   const diagnostics = collectPlanDiagnostics(source,compile(source))
   assert.equal(diagnostics.filter(issue=>issue.code === 'W_ROOM_DISCONNECTED').length,2)
   assert.equal(diagnostics.some(issue=>issue.code === 'W_BOUNDARY_NO_WALL'),false)
+})
+
+test('a new room named in any supported language does not imply a room type', () => {
+  // ArchLang infers a room's purpose from label keywords, so a default name such as "Habitación" makes a bedroom.
+  const studio = studioPlan()
+  const bath = studio.rooms.find(room=>room.label === 'Bath')
+  const plan = {...studio, rooms:studio.rooms.filter(room=>room !== bath),
+    openings:studio.openings.filter(opening=>opening.room !== bath.id),
+    items:studio.items.filter(item=>item.x < bath.x || item.y < bath.y)}
+  for (const locale of Object.keys(catalogs)) {
+    const label = new PlanLanguage(locale).t('numberedRoom',{number:plan.rooms.length + 1})
+    const drawn = applyEdit(plan,{action:'room',x:bath.x,y:bath.y,w:bath.w,h:bath.h,floor:'tile',label})
+    const source = encodePlan(applyEdit(drawn,{action:'opening',type:'opening',room:drawn.rooms.at(-1).id,side:'top',offset:900}))
+    assert.deepEqual(collectPlanDiagnostics(source,compile(source,{annotate:true,accessible:true})).map(issue=>issue.code),[],`${locale}: ${label}`)
+  }
 })
