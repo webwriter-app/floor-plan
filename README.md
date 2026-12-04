@@ -11,7 +11,7 @@ Draw and furnish a measured floor plan in WebWriter. Choose **Furnished studio**
 - Choose **Door**, **Window**, or **Opening**, then click a wall. The widget finds its wall segment and fits the requested opening into the available space. Select a placed opening to change its width, position, style, or applicable hinge, swing and slide settings under **Precise editing**.
 - Choose **Furniture**, pick a piece, and click to place it. Use **Select** to drag it, turn it through 90 degrees, or remove it.
 - **Precise editing** provides keyboard and single-click alternatives for drawing, selecting objects and moving a wall to an exact coordinate. The fields use metres. Pointer gestures snap to a 100 mm grid.
-- **Pan**, **Zoom** and **Fit** change only your view. In Pan, use the arrow keys or drag the sheet. Reading mode keeps the drawing and its view controls.
+- Drag the background or an unoccupied part of a room to pan. A click still selects or places an object. **Room** reserves dragging for drawing a rectangle. Choose **Pan** to drag even over furniture and walls, or to pan with the arrow keys. **Fit** restores the original view. Reading mode also supports dragging and zooming. These view changes leave the saved plan untouched.
 
 ArchLang calculates dimensions from the drawing and renders the room areas, wall openings, fixtures, and scale bar. The header totals the room rectangles, measured to their wall centrelines. The outer dimension lines include the exterior walls' thickness.
 

@@ -10,22 +10,21 @@
 }
 
 .floor-shell {
-  --ink: #203d3b;
-  --quiet: #496360;
-  --line: #cddbd6;
-  --accent: #136f5b;
-  --accent-wash: #e2f1e9;
-  --surface: #fbfcf9;
-  --target: 33px;
+  --ink: var(--ww-text-color, var(--sl-color-neutral-900, CanvasText));
+  --surface: var(--ww-surface, var(--sl-color-neutral-0, Canvas));
+  --quiet: color-mix(in srgb, var(--ink) 74%, var(--surface));
+  --line: var(--sl-color-neutral-300, color-mix(in srgb, var(--ink) 23%, var(--surface)));
+  --accent: var(--ww-theme-accent-1, var(--sl-color-primary-600, #0369a1));
+  --accent-wash: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  --target: 32px;
   overflow: hidden;
   color: var(--ink);
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 12px;
-  font: 400 14px/1.45 system-ui, sans-serif;
+  border-radius: var(--sl-border-radius-medium, 4px);
+  font: 400 14px/1.45 var(--ww-font-family, var(--sl-font-sans, system-ui, sans-serif));
   text-align: start;
 }
-
 
 .floor-shell [hidden] {
   display: none;
@@ -43,7 +42,7 @@
 .floor-header h2 {
   margin: 0;
   color: var(--ink);
-  font: 700 16px/1.25 system-ui, sans-serif;
+  font: 700 16px/1.25 var(--ww-font-family, var(--sl-font-sans, system-ui, sans-serif));
 }
 
 .floor-summary {
@@ -57,7 +56,7 @@
   padding: 7px 10px 8px;
   gap: 6px;
   border-block-start: 1px solid var(--line);
-  background: #f0f5f0;
+  background: var(--surface);
 }
 
 .tool-group,
@@ -79,7 +78,9 @@
 }
 
 .floor-shell :is(button, input, select, summary):focus-visible {
-  outline: 2px solid #095c9c;
+  position: relative;
+  z-index: 1;
+  outline: 2px solid var(--ww-focus-color, var(--accent));
   outline-offset: 2px;
 }
 
@@ -87,8 +88,8 @@
   min-inline-size: var(--target);
   min-block-size: var(--target);
   border: 1px solid var(--line);
-  border-radius: 5px;
-  background: #fff;
+  border-radius: var(--sl-border-radius-small, 4px);
+  background: var(--surface);
 }
 
 .floor-shell button {
@@ -98,13 +99,13 @@
   gap: 5px;
   padding: 3px 8px;
   font-size: 12px;
-  font-weight: 650;
+  font-weight: 400;
   cursor: pointer;
 }
 
 .floor-shell button:hover:not(:disabled) {
-  border-color: #80a79b;
-  background: #eaf3ee;
+  border-color: var(--accent);
+  background: var(--accent-wash);
 }
 
 .floor-shell button:disabled {
@@ -112,16 +113,30 @@
   cursor: default;
 }
 
-.floor-shell button[aria-pressed='true'] {
+.floor-shell button[aria-pressed='true'],
+.floor-shell button[aria-pressed='true']:hover:not(:disabled) {
   border-color: var(--accent);
-  color: #0c5848;
-  background: var(--accent-wash);
-  box-shadow: inset 0 -2px var(--accent);
+  color: white;
+  background: var(--accent);
+}
+
+@supports (color: contrast-color(white)) {
+  .floor-shell button[aria-pressed='true'],
+  .floor-shell button[aria-pressed='true']:hover:not(:disabled) {
+    color: contrast-color(var(--accent));
+  }
 }
 
 .floor-shell .tool-button {
   padding-inline: 8px;
   gap: 5px;
+}
+
+@container floor-plan (min-width: 510px) {
+  .tool-group { gap: 0; }
+  .tool-group .tool-button + .tool-button { margin-inline-start: -1px; border-start-start-radius: 0; border-end-start-radius: 0; }
+  .tool-group .tool-button:not(:last-child) { border-start-end-radius: 0; border-end-end-radius: 0; }
+  .tool-button:is(:hover, [aria-pressed='true']) { position: relative; }
 }
 
 .tool-button svg,
@@ -181,7 +196,7 @@
   overflow: hidden;
   isolation: isolate;
   border-block: 1px solid var(--line);
-  background: #f7faf4;
+  background: var(--surface);
 }
 
 .floor-drawing,
@@ -191,17 +206,11 @@
   block-size: 100%;
 }
 
-.floor-board[data-tool='room'] {
-  touch-action: none;
-}
-
-.floor-board[data-tool='room'],
-.floor-board[data-tool='item'],
-.floor-board[data-tool='door'],
-.floor-board[data-tool='window'],
-.floor-board[data-tool='opening'] {
-  cursor: crosshair;
-}
+.floor-drawing { touch-action: none; -webkit-user-select: none; user-select: none; }
+.floor-drawing > svg { cursor: grab; }
+.floor-board[data-canvas-tool]:not([data-canvas-tool='select']) .floor-drawing > svg { cursor: crosshair; }
+.floor-board[data-pan-dragging],
+.floor-board[data-pan-dragging] .floor-drawing > svg { cursor: grabbing; }
 
 .floor-inspector {
   display: grid;
@@ -209,19 +218,14 @@
   padding: 7px 12px 9px;
 }
 
-.floor-inspector-top,
 .floor-selection {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 9px;
 }
+.floor-selection:empty { display: none; }
 
-.floor-inspector-top {
-  justify-content: space-between;
-}
-
-.floor-hint,
 .floor-message {
   margin: 0;
   color: var(--quiet);
@@ -230,9 +234,9 @@
 
 .floor-message:not(:empty) {
   padding: 8px 12px;
-  color: #713e15;
-  background: #fff3da;
-  border-block-end: 1px solid #e8d6ae;
+  color: var(--ww-warning, #794907);
+  background: color-mix(in srgb, var(--ww-warning, #aa7100) 10%, var(--surface));
+  border-block-end: 1px solid var(--line);
 }
 
 .floor-selection span {
@@ -300,21 +304,28 @@
   inline-size: 9ch;
 }
 
-@container floor-plan (width < 400px) {
-  .floor-shell .tool-button {
-    flex-grow: 1;
-  }
+.floor-shell .floor-palette button {
+  min-inline-size: 0;
+  min-block-size: 28px;
+  padding: 3px 7px;
+  gap: 5px;
+  border-radius: var(--sl-border-radius-small, 4px);
+  font-size: 12px;
+  font-weight: 400;
+}
 
-  .floor-inspector-top {
-    display: grid;
-    justify-content: stretch;
-  }
+@container floor-plan (width < 510px) {
+  .tool-group { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@container floor-plan (width < 285px) {
+  .tool-group { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (pointer: coarse) {
   .floor-shell {
     --target: 44px;
   }
+  .floor-shell .floor-palette button { min-block-size: var(--target); }
 }
 
 .floor-views {
@@ -322,17 +333,19 @@
   inset-inline-end: 8px;
   inset-block-end: 8px;
   display: flex;
-  gap: 3px;
+  border: 1px solid var(--line);
+  border-radius: var(--sl-border-radius-small, 4px);
+  background: var(--surface);
+  padding: 1px;
   align-items: center;
 }
 .floor-views :is(button,select) {
+  border-color: transparent;
   min-inline-size: var(--target);
   min-block-size: var(--target);
   padding: 2px 6px;
   font-size: 12px;
 }
-.floor-board[data-panning] { cursor: grab; touch-action: none }
-.floor-board[data-panning]:active { cursor: grabbing }
 @media print {
   .floor-views, .floor-editor, .floor-inspector, .floor-message, .plan-canvas-measure, .plan-canvas-label-editor, .floor-board [data-editor-overlay] {
     display: none !important;
@@ -349,5 +362,4 @@
   color: var(--quiet);
   pointer-events: none;
 }
-.floor-board[data-empty][data-canvas-tool="room"]::before { content: "Drag to draw your first room" }
 .floor-board[data-empty]:has(.plan-canvas-draft)::before { visibility: hidden }

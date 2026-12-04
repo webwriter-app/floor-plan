@@ -51,15 +51,6 @@ const orientationFields = {
   hinge: ['Hinge side', [['left', 'Left'], ['right', 'Right']]],
   slide: ['Slide direction', [['left', 'Left'], ['right', 'Right']]],
 }
-const hints = {
-  select: 'Drag walls to resize rooms or drag furniture to move it. Double-click a room to rename it.',
-  room: 'Drag to draw a room.',
-  door: 'Choose a position along a wall.',
-  window: 'Choose a position along a wall.',
-  opening: 'Choose a position along a wall.',
-  item: 'Choose where to place the furniture.',
-}
-
 const label = key => String(key).replace(/[-_]/g, ' ').replace(/^./, c => c.toUpperCase())
 const metres = mm => mm / 1000
 const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 })
@@ -87,10 +78,7 @@ export class Controls {
       <div class="floor-board"><div class="floor-drawing"></div></div>
       <div class="floor-message" role="status"></div>
       <div class="floor-inspector" hidden>
-        <div class="floor-inspector-top">
-          <p class="floor-hint"></p>
-          <div class="floor-selection"></div>
-        </div>
+        <div class="floor-selection"></div>
         <details class="floor-details">
           <summary>Precise editing</summary>
           <div class="floor-fields"></div>
@@ -107,7 +95,6 @@ export class Controls {
     this.summary = find('.floor-summary')
     this.message = find('.floor-message')
     this.inspector = find('.floor-inspector')
-    this.hint = find('.floor-hint')
     this.selection = find('.floor-selection')
     this.details = find('.floor-details')
     this.fields = find('.floor-fields')
@@ -136,7 +123,6 @@ export class Controls {
     const canEdit = Boolean(plan && editable && !viewOnly)
     this.editor.hidden = !canEdit
     this.inspector.hidden = !canEdit
-    this.container.dataset.tool = canEdit ? tool : 'read'
     this.tool = tool
     this.kind = kind
 
@@ -189,9 +175,6 @@ export class Controls {
     const room = rooms.find(entry => entry.id === id)
     const item = plan.items.find(entry => entry.id === id)
     const opening = plan.openings.find(entry => entry.id === id)
-    this.hint.textContent = tool === 'select' && !rooms.length && !plan.items.length
-      ? 'Choose Room to start drawing.'
-      : hints[tool] ?? hints.select
     this.updateSelection(room, item, opening)
     const key = JSON.stringify([tool, currentKind, room, item, opening, rooms.map(({id, label}) => [id, label]), tool === 'select' && plan])
     if (this.fieldsKey !== key) {

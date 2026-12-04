@@ -1,9 +1,9 @@
 import { fitOpening, itemSize } from './model.js';
+import { dragThreshold } from './viewport.js';
 
 const svgNamespace = "http://www.w3.org/2000/svg";
 const sides = ["top", "right", "bottom", "left"];
 const wallTolerance = 13;
-const dragThreshold = 4;
 const grid = 100;
 const snap = (value) => Math.round(value / grid) * grid;
 
@@ -13,15 +13,8 @@ export const canvasStyles = `
   -webkit-user-select: none;
   user-select: none;
 }
-[data-canvas-tool="room"],
-[data-canvas-tool="select"] { touch-action: none; }
-[data-canvas-tool="room"], [data-canvas-tool="item"],
-[data-canvas-tool="door"], [data-canvas-tool="window"],
-[data-canvas-tool="opening"] {
-  cursor: crosshair;
-}
 .plan-canvas-outline, .plan-canvas-wall, .plan-canvas-handle {
-  stroke: #0069a6;
+  stroke: var(--accent);
   stroke-width: 2px;
   vector-effect: non-scaling-stroke;
   fill: none;
@@ -33,10 +26,11 @@ export const canvasStyles = `
 .plan-canvas-wall-hover { opacity: .7; }
 .plan-canvas-draft {
   stroke-dasharray: 6 4;
-  fill: #0069a622;
+  fill: var(--accent);
+  fill-opacity: .13;
 }
 .plan-canvas-handle {
-  fill: #fff;
+  fill: var(--surface);
   pointer-events: all;
 }
 .plan-canvas-wall-x { cursor: ew-resize; }
@@ -47,10 +41,10 @@ export const canvasStyles = `
   z-index: 1;
   box-sizing: border-box;
   font: inherit;
-  color: #172a3a;
-  background: #fff;
-  border: 1px solid #0069a6;
-  border-radius: .35rem;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--accent);
+  border-radius: var(--sl-border-radius-small, 4px);
 }
 .plan-canvas-measure {
   inset-block-start: .55rem;
@@ -112,12 +106,13 @@ function includesPoint(rect, point) {
 }
 
 export class PlanCanvas {
-  constructor(container, {commit, select, notify}) {
+  constructor(container, {commit, select, notify, viewport}) {
     this.container = container;
     this.document = container.ownerDocument;
     this.commit = commit;
     this.select = select;
     this.notify = notify;
+    this.viewport = viewport;
     this.events = new AbortController();
     const options = {signal: this.events.signal};
     container.addEventListener("pointerdown", (event) => this.start(event), options);
@@ -129,7 +124,8 @@ export class PlanCanvas {
       if (!this.gesture) this.clearPreview();
     }, options);
     container.addEventListener("dblclick", (event) => {
-      if (!this.editable || this.tool !== "select" || this.labelEditor) return;
+      if (!this.editable || this.tool !== "select" || this.labelEditor ||
+        (event.target !== container && !this.svg?.contains(event.target))) return;
       const room = this.roomAt(event, this.worldPoint(event));
       if (room) this.editLabel(room.id);
     }, options);
@@ -254,15 +250,22 @@ export class PlanCanvas {
       } else if (item) {
         gesture = {...gesture, item, action: "move"};
       } else {
-        this.select(opening?.id ?? this.roomAt(event, point)?.id ?? null);
+        const selected = opening?.id ?? this.roomAt(event, point)?.id ?? null;
+        this.clearPreview();
+        this.viewport.startDrag(event, () => this.select(selected));
         return;
       }
     } else if (this.tool === "room") {
       gesture.action = "room";
-    } else if (this.tool === "item") {
-      gesture.action = "item";
     } else {
-      gesture.action = "opening";
+      const action = this.tool === "item" ? "item" : "opening";
+      this.clearPreview();
+      this.viewport.startDrag(event, () => {
+        const command = this.commandAt(point, {action});
+        if (command) this.commit(command);
+        else if (action === "opening") this.notify("Choose a wall to place the opening.");
+      });
+      return;
     }
     event.preventDefault();
     this.container.focus({preventScroll: true});
@@ -273,7 +276,7 @@ export class PlanCanvas {
   }
 
   move(event) {
-    if (!this.editable || !this.svg || this.labelEditor) return;
+    if (!this.editable || !this.svg || this.labelEditor || this.viewport.drag) return;
     const gesture = this.gesture;
     if (gesture && gesture.pointerId !== event.pointerId) return;
     const point = this.worldPoint(event);
@@ -308,7 +311,6 @@ export class PlanCanvas {
     const command = point ? this.commandAt(point, {...gesture, dragged}) : null;
     this.cancel();
     if (command) this.commit(command);
-    else if (gesture.action === "opening") this.notify("Choose a wall to place the opening.");
   }
 
   commandAt(point, gesture) {

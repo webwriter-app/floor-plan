@@ -1,5 +1,5 @@
 import { compile } from '@chanmeng666/archlang'
-import { applyEdit, decodePlan, defaultPlan, encodePlan, FLOORS } from './model.js'
+import { applyEdit, decodePlan, defaultPlan, encodePlan } from './model.js'
 import { PlanCanvas, canvasStyles } from './canvas.js'
 import { Controls } from './controls.js'
 import { Viewport } from './viewport.js'
@@ -61,6 +61,7 @@ export class WebwriterFloorPlan extends HTMLElement {
 
   connectedCallback() {
     this.canvas = new PlanCanvas(this.controls.container, {
+      viewport: this.viewport,
       commit: command => this.commit(command),
       select: id => { this.selection = id; this.updateControls() },
       notify: message => this.controls.notify(message)
@@ -109,10 +110,6 @@ export class WebwriterFloorPlan extends HTMLElement {
       }
     }
     if (!editable || !this.plan) this.tool = 'select'
-    else if (!this.plan.rooms.length && !this.plan.items.length && this.tool === 'select') {
-      this.tool = 'room'
-      this.kind = FLOORS[0]
-    }
     if (!editable || !this.plan || !objects(this.plan).some(el => el.id === this.selection)) this.selection = null
     const pages = this.compiled?.pages ?? []
     this.viewport.level.replaceChildren(...pages.map(page => new Option(page.name || `Level ${page.level}`)))
