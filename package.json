@@ -1,6 +1,6 @@
 {
   "name": "@webwriter/floor-plan",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Draw, furnish, and print measured floor plans.",
   "type": "module",
   "license": "MIT",
@@ -8,7 +8,6 @@
     "webwriter-widget",
     "widget-practical",
     "widget-editable",
-    "widget-configurable",
     "widget-allows-pointer-input",
     "widget-allows-keyboard-input",
     "widget-allows-touch-input",
@@ -406,8 +405,7 @@
         "de": "Leerer Grundriss",
         "pt": "Planta vazia",
         "zh": "空白平面图"
-      },
-      "iconWidget": "webwriter-floor-plan"
+      }
     },
     "./snippets/studio": {
       "label": {
@@ -476,8 +474,7 @@
         "de": "Möbliertes Studio",
         "pt": "Estúdio mobiliado",
         "zh": "带家具的单间公寓"
-      },
-      "iconWidget": "webwriter-floor-plan"
+      }
     },
     "./snippets/apartment": {
       "label": {
@@ -546,8 +543,7 @@
         "de": "Wohnung",
         "pt": "Apartamento",
         "zh": "公寓"
-      },
-      "iconWidget": "webwriter-floor-plan"
+      }
     },
     "./snippets/office": {
       "label": {
@@ -616,8 +612,7 @@
         "de": "Büro",
         "pt": "Escritório",
         "zh": "办公室"
-      },
-      "iconWidget": "webwriter-floor-plan"
+      }
     },
     "./snippets/classroom": {
       "label": {
@@ -686,8 +681,7 @@
         "de": "Klassenzimmer",
         "pt": "Sala de aula",
         "zh": "教室"
-      },
-      "iconWidget": "webwriter-floor-plan"
+      }
     }
   },
   "customElements": "custom-elements.json",
@@ -702,7 +696,7 @@
   "devDependencies": {
     "@chanmeng666/archlang": "1.70.0",
     "@chanmeng666/archlang-3d": "0.11.0",
-    "@webwriter/build": "1.16.0",
+    "@webwriter/build": "2.0.0",
     "esbuild": "0.28.2",
     "playwright-core": "1.65.2"
   },
@@ -711,7 +705,7 @@
     "url": "git+https://github.com/webwriter-app/floor-plan.git"
   },
   "dependencies": {
-    "@webwriter/widget": "1.7.0"
+    "@webwriter/widget": "2.0.0"
   },
   "author": "Frederic Salmen <4583669+salmenf@users.noreply.github.com>"
 }

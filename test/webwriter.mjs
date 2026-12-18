@@ -118,11 +118,11 @@ try {
   const editorFrame = page.frameLocator("iframe.editor-frame");
   const widget = editorFrame.locator("webwriter-floor-plan").first();
   const emptyWidget = editorFrame.locator("webwriter-floor-plan").nth(1);
-  const captureSelected = () => widget.evaluate((element) => element.selectionStates.has("ww-element-capture-selected"));
+  const captureSelected = () => widget.evaluate((element) => element.editorStates.has("ww-element-capture-selected"));
   const waitForCapture = (expected) => widget.evaluate(async (element, wanted) => {
     const deadline = performance.now() + 3000;
     await new Promise((resolve) => {
-      const check = () => element.selectionStates.has("ww-element-capture-selected") === wanted || performance.now() >= deadline
+      const check = () => element.editorStates.has("ww-element-capture-selected") === wanted || performance.now() >= deadline
         ? resolve() : requestAnimationFrame(check);
       check();
     });
@@ -130,7 +130,7 @@ try {
   const waitForWidgetCapture = (target, expected) => target.evaluate(async (element, wanted) => {
     const deadline = performance.now() + 3000;
     await new Promise(resolve => {
-      const check = () => element.selectionStates.has("ww-element-capture-selected") === wanted || performance.now() >= deadline
+      const check = () => element.editorStates.has("ww-element-capture-selected") === wanted || performance.now() >= deadline
         ? resolve() : requestAnimationFrame(check);
       check();
     });
@@ -360,34 +360,34 @@ try {
   console.log("WebWriter capture-selected the widget on a real canvas click and released capture after an outside click.");
   await emptyWidget.locator(".floor-drawing > svg").waitFor();
   assert.equal(await emptyWidget.evaluate(element => element.plan.rooms.length), 0);
-  assert.equal(await emptyWidget.evaluate(element => element.selectionStates.has("ww-element-capture-selected")), false);
+  assert.equal(await emptyWidget.evaluate(element => element.editorStates.has("ww-element-capture-selected")), false);
   await emptyWidget.hover();
   await emptyWidget.getByRole("button", {name: "Add room", exact: true}).click();
-  assert.equal(await emptyWidget.evaluate(element => element.selectionStates.has("ww-element-capture-selected")), true);
+  assert.equal(await emptyWidget.evaluate(element => element.editorStates.has("ww-element-capture-selected")), true);
   await page.frameLocator("iframe.editor-frame").getByText("Outside canvas", {exact: true}).click();
   await emptyWidget.evaluate(async (element) => {
     const deadline = performance.now() + 3000;
     await new Promise(resolve => {
-      const check = () => !element.selectionStates.has("ww-element-capture-selected") || performance.now() >= deadline
+      const check = () => !element.editorStates.has("ww-element-capture-selected") || performance.now() >= deadline
         ? resolve() : requestAnimationFrame(check);
       check();
     });
   });
-  assert.equal(await emptyWidget.evaluate(element => element.selectionStates.has("ww-element-capture-selected")), false);
+  assert.equal(await emptyWidget.evaluate(element => element.editorStates.has("ww-element-capture-selected")), false);
   const emptyDrawing = emptyWidget.locator(".floor-drawing > svg");
   const drawingBox = await emptyDrawing.boundingBox();
   const from = {x:drawingBox.x + drawingBox.width * .3, y:drawingBox.y + drawingBox.height * .25};
   const to = {x:drawingBox.x + drawingBox.width * .65, y:drawingBox.y + drawingBox.height * .5};
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
-  assert.equal(await emptyWidget.evaluate(element => element.selectionStates.has("ww-element-capture-selected")), false);
+  assert.equal(await emptyWidget.evaluate(element => element.editorStates.has("ww-element-capture-selected")), false);
   await page.mouse.move(to.x, to.y, {steps: 3});
   await waitForWidgetCapture(emptyWidget,true);
-  assert.equal(await emptyWidget.evaluate(element => element.selectionStates.has("ww-element-capture-selected")), true);
+  assert.equal(await emptyWidget.evaluate(element => element.editorStates.has("ww-element-capture-selected")), true);
   const roomCount = await emptyWidget.evaluate(element => element.plan.rooms.length);
   await page.mouse.up();
   assert.equal(await emptyWidget.evaluate(element => element.plan.rooms.length), roomCount + 1);
-  assert.equal(await emptyWidget.evaluate(element => element.selectionStates.has("ww-element-capture-selected")), true);
+  assert.equal(await emptyWidget.evaluate(element => element.editorStates.has("ww-element-capture-selected")), true);
   assert.equal(await emptyWidget.evaluate(element => element.shadowRoot.activeElement === element.controls.container), true);
   const newRoomId = await emptyWidget.evaluate(element => element.plan.rooms.at(-1).id);
   const furniture = emptyWidget.getByRole("combobox", {name: "Add furniture"});
@@ -442,15 +442,15 @@ try {
   await page.mouse.down();
   const handlePointerDown = await emptyWidget.evaluate(element => element.__testFocusTrace.find(entry => entry.type === "pointerdown"));
   assert.ok(handlePointerDown?.path.includes("ellipse"), `Resize press should hit the handle ellipse: ${JSON.stringify(handlePointerDown)}`);
-  assert.equal(await emptyWidget.evaluate(element => element.selectionStates.has("ww-element-capture-selected")), false);
+  assert.equal(await emptyWidget.evaluate(element => element.editorStates.has("ww-element-capture-selected")), false);
   await page.mouse.move(handle.x + handle.width / 2 + 24, handle.y + handle.height / 2, {steps: 3});
   await waitForWidgetCapture(emptyWidget,true);
-  assert.equal(await emptyWidget.evaluate(element => element.selectionStates.has("ww-element-capture-selected")), true,
+  assert.equal(await emptyWidget.evaluate(element => element.editorStates.has("ww-element-capture-selected")), true,
     JSON.stringify(await emptyWidget.evaluate(element => ({trace:element.__testFocusTrace,active:element.shadowRoot.activeElement?.localName,
       board:element.controls.container.matches(":focus"),optOut:element.shadowRoot.querySelector(".floor-drawing")?.getAttribute("data-ww-capture-selection")}))));
   await page.mouse.up();
   assert.notEqual(await emptySource.textContent(), sourceBeforeResize);
-  assert.equal(await emptyWidget.evaluate(element => element.selectionStates.has("ww-element-capture-selected")), true);
+  assert.equal(await emptyWidget.evaluate(element => element.editorStates.has("ww-element-capture-selected")), true);
   await emptyWidget.getByRole("button", {name: "Edit Room 1", exact: true}).click();
   const positionGroup = emptyWidget.getByRole("group", {name: "Room position", exact: true});
   const roomX = positionGroup.getByRole("spinbutton", {name: "X (m)", exact: true});

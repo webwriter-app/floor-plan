@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {chromium} from 'playwright-core'
 import {preview} from '../scripts/preview.mjs'
 
-test('print uses a fitted vector sheet in WebWriter and browser print, preserving screen state', async t => {
+test('native printing fits a vector sheet from 2D and 3D while preserving screen state', async t => {
   const server = await preview(0)
   t.after(() => { server.closeAllConnections(); return new Promise(resolve=>server.close(resolve)) })
   const browser = await chromium.launch({channel:'chrome',executablePath:process.env.CHROME || undefined})
@@ -30,13 +30,20 @@ test('print uses a fitted vector sheet in WebWriter and browser print, preservin
   assert.notEqual(fitted,camera)
   const source=await host.locator('script').textContent()
   const print=host.locator('.floor-print'), sheet=print.locator('svg')
-  for (const mode of ['editor','browser']) {
-    if (mode==='editor') await host.evaluate(el=>el.classList.add('ww-beforeprint'))
-    else {
+  for (const mode of ['2D','3D']) {
+    if (mode==='2D') {
+      await page.evaluate(()=>{
+        window.dispatchEvent(new Event('beforeprint'))
+        window.dispatchEvent(new Event('beforeprint'))
+      })
+      assert.equal(await sheet.count(),1)
+      assert.equal(await print.isVisible(),false)
+      assert.equal(await host.locator('.floor-shell').isVisible(),true)
+    } else {
       await host.getByRole('button',{name:'3D',exact:true}).click()
       await host.locator('.floor-3d[data-ready]').waitFor()
-      await page.emulateMedia({media:'print'})
     }
+    await page.emulateMedia({media:'print'})
     await sheet.waitFor()
     await sheet.locator('[data-print-header]').waitFor()
     assert.equal(await host.locator('.floor-shell').isVisible(),false)
@@ -53,17 +60,36 @@ test('print uses a fitted vector sheet in WebWriter and browser print, preservin
     assert.ok(rowBox.y+rowBox.height<=planBox.y+headerHeight+0.01)
     assert.equal(await sheet.locator('text').filter({hasText:/^N$/}).count(),1)
     assert.ok(await sheet.locator('text').filter({hasText:/^\d+(?:\.\d+)? m$/}).count())
-    if (mode==='editor') await host.evaluate(el=>el.classList.remove('ww-beforeprint'))
-    else {
+    if (mode==='2D') {
+      await page.evaluate(()=>window.dispatchEvent(new Event('afterprint')))
+      assert.equal(await sheet.count(),1,'media is still print')
+    } else {
       const pdf=await page.pdf({format:'A4',printBackground:false,margin:{left:'16mm',right:'16mm',top:'15mm',bottom:'15mm'},path:process.env.FLOOR_PLAN_PDF})
       assert.equal(pdf.subarray(0,4).toString(),'%PDF')
-      await page.emulateMedia({media:'screen'})
-      await host.getByRole('button',{name:'2D',exact:true}).click()
     }
+    await page.emulateMedia({media:'screen'})
+    await sheet.waitFor({state:'detached'})
+    if (mode==='3D') await host.getByRole('button',{name:'2D',exact:true}).click()
     assert.equal(await print.isVisible(),false)
     assert.equal(await drawing.getAttribute('viewBox'),camera)
     assert.equal(await host.locator('script').textContent(),source)
   }
+
+  await page.emulateMedia({media:'print'})
+  const copy=await host.evaluateHandle(el=>{
+    const copy=el.cloneNode(true)
+    el.after(copy)
+    return copy
+  })
+  await page.locator('webwriter-floor-plan').last().locator('.floor-print svg').waitFor()
+  assert.equal(await copy.evaluate(el=>{
+    el.remove()
+    window.dispatchEvent(new Event('beforeprint'))
+    window.dispatchEvent(new Event('afterprint'))
+    return el.shadowRoot.querySelector('.floor-print div').shadowRoot.childElementCount
+  }),0,'disconnect clears the sheet and removes window listeners')
+  await page.emulateMedia({media:'screen'})
+  await sheet.waitFor({state:'detached'})
 })
 
 test('status changes between a neutral check and a counted, light-dismissable issue list', async t => {

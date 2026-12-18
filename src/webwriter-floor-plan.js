@@ -1,5 +1,6 @@
 import { compile } from '@chanmeng666/archlang'
-import { widgetLanguage } from '@webwriter/widget'
+import { widgetInternals, widgetLanguage } from '@webwriter/widget'
+import { transaction } from '@webwriter/widget/transaction'
 import { localizedLabel, PlanError, PlanLanguage } from './localization.js'
 import { applyEdit, correctRoomAreas, decodePlan, defaultPlan, encodePlan } from './model.js'
 import { PlanCanvas, canvasStyles } from './canvas.js'
@@ -29,6 +30,25 @@ function snapshot(host) {
   return {block, source: block?.textContent ?? starter, problem}
 }
 
+const drawerOptions = {
+  editing: {
+    label:localizedLabel('editing'),
+    controls: {
+      allowAddRoom: {type: 'checkbox', inverted:true, attribute:'no-add-room', label:localizedLabel('allowRoom')},
+      allowAddFurniture: {type: 'checkbox', inverted:true, attribute:'no-add-furniture', label:localizedLabel('allowFurniture')},
+    },
+  },
+  view: {
+    label:localizedLabel('view'),
+    controls: {
+      allow3D: {type: 'checkbox', inverted:true, attribute:'no-3d', label:localizedLabel('allow3D')},
+      showIssues: {type: 'checkbox', inverted:true, attribute:'no-issues', label:localizedLabel('showIssues')},
+      showGrid: {type: 'checkbox', inverted:true, attribute:'no-grid', label:localizedLabel('showGrid')},
+      gridScale: {type: 'number', attribute:'grid-scale', label:localizedLabel('gridSize'), unit:'m', min:0.001, step:0.001},
+    },
+  },
+}
+
 /**
  * Draw, furnish, and print a measured floor plan. One direct inert script of type
  * `text/x-archlang` holds the authored drawing.
@@ -42,16 +62,9 @@ function snapshot(host) {
  * @attr {number} grid-scale - Side length of a grid square in metres. Defaults to 1.
  */
 export class WebwriterFloorPlan extends HTMLElement {
-  static optionGroups = {editing: {label:localizedLabel('editing')}, view: {label:localizedLabel('view')}}
-  static options = {
-    allowAddRoom: {type:Boolean, inverted:true, attribute:'no-add-room', group:'editing', label:localizedLabel('allowRoom')},
-    allowAddFurniture: {type:Boolean, inverted:true, attribute:'no-add-furniture', group:'editing', label:localizedLabel('allowFurniture')},
-    allow3D: {type:Boolean, inverted:true, attribute:'no-3d', group:'view', label:localizedLabel('allow3D')},
-    showIssues: {type:Boolean, inverted:true, attribute:'no-issues', group:'view', label:localizedLabel('showIssues')},
-    showGrid: {type:Boolean, inverted:true, attribute:'no-grid', group:'view', label:localizedLabel('showGrid')},
-    gridScale: {type:Number, control:'input', attribute:'grid-scale', group:'view', label:localizedLabel('gridSize'), unit:'m', min:0.001, step:0.001}
-  }
-  static observedAttributes = Object.values(this.options).map(option => option.attribute)
+  options = drawerOptions
+  static observedAttributes = Object.values(drawerOptions).flatMap(group =>
+    Object.values(group.controls).map(option => option.attribute))
 
   get allowAddRoom() { return !this.hasAttribute('no-add-room') }
   get allowAddFurniture() { return !this.hasAttribute('no-add-furniture') }
@@ -65,7 +78,7 @@ export class WebwriterFloorPlan extends HTMLElement {
 
   constructor() {
     super()
-    this.internals = this.attachInternals()
+    this.internals = widgetInternals(this)
     const root = this.attachShadow({mode: 'open'})
     const style = document.createElement('style')
     style.textContent = styles + canvasStyles + validationStyles
@@ -117,7 +130,7 @@ export class WebwriterFloorPlan extends HTMLElement {
   }
 
   /** WebWriter maintains the widget’s element and capture selection states here. */
-  get selectionStates() {
+  get editorStates() {
     return this.internals.states
   }
 
@@ -307,17 +320,14 @@ export class WebwriterFloorPlan extends HTMLElement {
       if (result.errors.length || !result.svg) throw new PlanError('measurements')
       const block = live.block || this.ownerDocument.createElement('script')
       if (!live.block) block.type = type
-      this.dispatchEvent(new Event('ww-transactionstart',{bubbles:true,composed:true}))
-      try {
+      transaction(this, () => {
         const current = snapshot(this)
         if (current.block !== live.block || current.source !== live.source || current.problem) {
           throw new PlanError('saveConflict')
         }
         block.textContent = source
         if (!live.block) this.append(block)
-      } finally {
-        this.dispatchEvent(new Event('ww-transactionend',{bubbles:true,composed:true}))
-      }
+      })
       const previous = new Set(objects(this.plan).map(el => el.id))
       const removedOpenings = this.plan.openings.length - updated.openings.length
       this.selection = command.action === 'moveRoom' ? command.id : command.action === 'room' ? updated.rooms.at(-1).id

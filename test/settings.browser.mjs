@@ -12,6 +12,13 @@ test('author settings take effect during a gesture, in 3D and after reopening', 
   page.setDefaultTimeout(5000)
   await page.goto(`http://127.0.0.1:${server.address().port}/?example=studio`)
   const widget = page.locator('webwriter-floor-plan')
+  const declarations = await widget.evaluate(el => ({
+    observed: el.constructor.observedAttributes,
+    grid: el.options.view.controls.gridScale.type,
+    room: el.options.editing.controls.allowAddRoom.type,
+  }))
+  assert.deepEqual(declarations.observed, ['no-add-room','no-add-furniture','no-3d','no-issues','no-grid','grid-scale'])
+  assert.deepEqual([declarations.grid, declarations.room], ['number','checkbox'])
   const before = await widget.innerHTML()
   const flag = (name, value) => widget.evaluate((el,[name,on]) => el.toggleAttribute(name,on),[name,value])
   const grid = widget.locator('rect[data-plan-grid]'), pattern = widget.locator('pattern[id^="floor-plan-grid-"]')
