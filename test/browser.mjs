@@ -441,6 +441,7 @@ test('keyboard placement and narrow edit/read layouts',async t => {
   await page.getByRole('button',{name:'Switch to reading'}).click()
   assert.equal(await host.locator('.floor-inspector').isVisible(),false)
   assert.equal(await host.locator('.floor-drawing > svg').isVisible(),true)
+  assert.equal(await host.locator('.floor-drawing > svg[role="img"] [tabindex]').count(),0)
 })
 
 test('bare widget starts empty, shows a centered hint, then creates and removes its first room', async t => {
@@ -460,9 +461,9 @@ test('bare widget starts empty, shows a centered hint, then creates and removes 
   assert.equal(await hint.isVisible(),false)
   await host.evaluate(el=>el.removeAttribute('no-add-room'))
   await hint.waitFor()
-  await host.evaluate(el=>el.classList.add('ww-beforeprint'))
+  await page.emulateMedia({media:'print'})
   assert.equal(await hint.isVisible(),false)
-  await host.evaluate(el=>el.classList.remove('ww-beforeprint'))
+  await page.emulateMedia({media:'screen'})
   await hint.waitFor()
   assert.equal(await source(),null)
   const emptySource = await source()
@@ -601,8 +602,11 @@ test('drawing a room across an existing room previews subdivisions and selects t
   const saved = await source()
   await host.evaluate(el => {
     el.transactionLog = []
-    for (const type of ['ww-transactionstart','ww-transactionend']) el.ownerDocument.addEventListener(type, e => {
-      if (e.target === el) el.transactionLog.push([e.type,e.composed,el.querySelector('script').textContent])
+    el.ownerDocument.addEventListener('ww-transaction', e => {
+      if (e.composedPath()[0] !== el) return
+      const {signal} = e.detail
+      el.transactionLog.push([e.type,e.bubbles,e.composed,el.querySelector('script').textContent])
+      signal.addEventListener('abort', () => el.transactionLog.push(['abort',el.querySelector('script').textContent]), {once:true})
     })
   })
   await tool('room')
@@ -619,7 +623,7 @@ test('drawing a room across an existing room previews subdivisions and selects t
   assert.equal((await plan()).rooms.length,2)
   assert.equal(await host.evaluate(el=>el.selection),added.id)
   assert.deepEqual(await host.evaluate(el=>el.transactionLog),[
-    ['ww-transactionstart',true,saved], ['ww-transactionend',true,await source()]])
+    ['ww-transaction',true,true,saved], ['abort',await source()]])
 })
 
 test('drawing controls follow the WebWriter theme without recoloring authored finishes', async t => {

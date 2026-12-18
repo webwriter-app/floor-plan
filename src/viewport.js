@@ -104,7 +104,7 @@ export class Viewport {
   }
   beginPress() {
     const root = this.board.getRootNode()
-    if (!root.host?.isContentEditable || root.host.selectionStates?.has('ww-element-capture-selected')) {
+    if (!root.host?.isContentEditable || root.host.editorStates?.has('ww-element-capture-selected')) {
       this.focusCanvas()
       return
     }

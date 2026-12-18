@@ -171,6 +171,9 @@ export class PlanCanvas {
     if (svg && (svg !== this.svg || editable !== this.editable)) {
       svg.setAttribute("role", editable ? "group" : "img");
       for (const group of svg.querySelectorAll("g[data-room-name]")) group.replaceWith(group.querySelector("text"));
+      // Read mode exposes a single image. The renderer marks individual shapes
+      // as focusable for editing, which would expose controls inside that image.
+      if (!editable) for (const shape of svg.querySelectorAll("[tabindex]")) shape.removeAttribute("tabindex");
       if (editable) for (const text of svg.querySelectorAll("text[data-arch-id]")) {
         const room = plan?.rooms.find(room => room.id === text.dataset.archId && room.label === text.textContent);
         if (!room) continue;

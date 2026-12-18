@@ -1,5 +1,5 @@
 <!-- webwriter:metadata:start -->
-[License: MIT](LICENSE) · Version 1.0.0 · `npm install @webwriter/floor-plan`
+[License: MIT](LICENSE) · Version 1.1.0 · `npm install @webwriter/floor-plan`
 <!-- webwriter:metadata:end -->
 
 <!-- webwriter:manual:start -->
@@ -93,9 +93,7 @@ Draw, furnish, and print a measured floor plan. One direct inert script of type
 | `grid-scale` | `number` | Side length of a grid square in metres. Defaults to 1. | - |
 
 **Properties:**
-- `selectionStates`: WebWriter maintains the widget’s element and capture selection states here.
-
-**Events:** `ww-transactionstart`, `ww-transactionend`
+- `editorStates`: WebWriter maintains the widget’s element and capture selection states here.
 
 **Methods:** `focus(options)`, `canAdd(action)`, `syncSettings()`, `refresh(force, keepView)`, `updateLevels()`, `showPage(reset, keepView)`, `updateControls()`, `inspect(id, anchor)`, `commit(command)`
 
@@ -325,4 +323,4 @@ Examples and templates that WebWriter inserts as they are: Blank floor plan (`@w
 <!-- webwriter:reference:end -->
 
 ---
-*Generated with @webwriter/build@1.16.0*
+*Generated with @webwriter/build@2.0.0*

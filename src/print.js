@@ -99,19 +99,22 @@ export class PrintPlan {
   }
   connect() {
     const win = this.host.ownerDocument.defaultView
+    if (!win || this.listeners) return
     this.media = win.matchMedia('print')
     this.listeners = new AbortController()
     const options = {signal:this.listeners.signal}
     win.addEventListener('beforeprint', () => { this.printEvent=true; this.update() },options)
     win.addEventListener('afterprint', () => { this.printEvent=false; this.update() },options)
     this.media.addEventListener('change', () => this.update(),options)
-    this.observer = new MutationObserver(() => this.update())
-    this.observer.observe(this.host,{attributes:true,attributeFilter:['class']})
+    this.update()
   }
   update() {
     const {host} = this
-    if (!this.printEvent && !this.media?.matches && !host.classList.contains('ww-beforeprint')) {
-      if (this.sheet.firstChild) this.sheet.replaceChildren()
+    if (!this.printEvent && !this.media?.matches) {
+      if (this.sheet.firstChild) {
+        this.sheet.replaceChildren()
+        this.heading.textContent = ''
+      }
       this.source = undefined
       this.title = undefined
       return
@@ -142,14 +145,20 @@ export class PrintPlan {
     this.sheet.replaceChildren(svg)
     const north = [...svg.children].find(isNorthLegend)
     if (north) north.querySelector('text').textContent = t('northSymbol')
-    addPrintHeader(svg,this.heading.textContent)
+    // beforeprint can run while the print sheet is still display:none.
+    // Measure the SVG legends without shifting the on-screen drawing.
+    if (!this.media.matches) this.figure.style.cssText = 'display:block;position:absolute;visibility:hidden'
+    try {
+      addPrintHeader(svg,this.heading.textContent)
+    } finally {
+      this.figure.removeAttribute('style')
+    }
   }
   disconnect() {
     this.listeners?.abort()
-    this.observer?.disconnect()
-    this.sheet.replaceChildren()
-    this.source = undefined
-    this.title = undefined
+    this.listeners = undefined
+    this.media = undefined
     this.printEvent = false
+    this.update()
   }
 }

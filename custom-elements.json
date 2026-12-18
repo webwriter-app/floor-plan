@@ -13,21 +13,11 @@
           "members": [
             {
               "kind": "field",
-              "name": "optionGroups",
-              "type": {
-                "text": "object"
-              },
-              "static": true,
-              "default": "{editing: {label:localizedLabel('editing')}, view: {label:localizedLabel('view')}}"
-            },
-            {
-              "kind": "field",
               "name": "options",
+              "default": "{ editing: { label:localizedLabel('editing'), controls: { allowAddRoom: {type: 'checkbox', inverted:true, attribute:'no-add-room', label:localizedLabel('allowRoom')}, allowAddFurniture: {type: 'checkbox', inverted:true, attribute:'no-add-furniture', label:localizedLabel('allowFurniture')}, }, }, view: { label:localizedLabel('view'), controls: { allow3D: {type: 'checkbox', inverted:true, attribute:'no-3d', label:localizedLabel('allow3D')}, showIssues: {type: 'checkbox', inverted:true, attribute:'no-issues', label:localizedLabel('showIssues')}, showGrid: {type: 'checkbox', inverted:true, attribute:'no-grid', label:localizedLabel('showGrid')}, gridScale: {type: 'number', attribute:'grid-scale', label:localizedLabel('gridSize'), unit:'m', min:0.001, step:0.001}, }, }, }",
               "type": {
                 "text": "object"
-              },
-              "static": true,
-              "default": "{ allowAddRoom: {type:Boolean, inverted:true, attribute:'no-add-room', group:'editing', label:localizedLabel('allowRoom')}, allowAddFurniture: {type:Boolean, inverted:true, attribute:'no-add-furniture', group:'editing', label:localizedLabel('allowFurniture')}, allow3D: {type:Boolean, inverted:true, attribute:'no-3d', group:'view', label:localizedLabel('allow3D')}, showIssues: {type:Boolean, inverted:true, attribute:'no-issues', group:'view', label:localizedLabel('showIssues')}, showGrid: {type:Boolean, inverted:true, attribute:'no-grid', group:'view', label:localizedLabel('showGrid')}, gridScale: {type:Number, control:'input', attribute:'grid-scale', group:'view', label:localizedLabel('gridSize'), unit:'m', min:0.001, step:0.001} }"
+              }
             },
             {
               "kind": "field",
@@ -61,7 +51,7 @@
             },
             {
               "kind": "field",
-              "name": "selectionStates",
+              "name": "editorStates",
               "description": "WebWriter maintains the widget’s element and capture selection states here.",
               "readonly": true
             },
@@ -197,20 +187,6 @@
               "kind": "field",
               "name": "printPlan",
               "default": "new PrintPlan(this)"
-            }
-          ],
-          "events": [
-            {
-              "name": "ww-transactionstart",
-              "type": {
-                "text": "Event"
-              }
-            },
-            {
-              "name": "ww-transactionend",
-              "type": {
-                "text": "Event"
-              }
             }
           ],
           "attributes": [

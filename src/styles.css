@@ -533,8 +533,6 @@
   color: #141414; break-inside: avoid; font: 11pt/1.35 Arial, sans-serif;
 }
 .floor-print figcaption { display: none; }
-:host(.ww-beforeprint) .floor-shell, :host(.ww-beforeprint) :popover-open { display: none !important; }
-:host(.ww-beforeprint) .floor-print { display: block; }
 @media print {
   :host { break-inside: avoid; }
   .floor-shell, :popover-open { display: none !important; }
